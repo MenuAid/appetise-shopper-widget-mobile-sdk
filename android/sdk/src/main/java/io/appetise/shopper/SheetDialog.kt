@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -57,7 +58,10 @@ internal class SheetDialog(
         setCancelable(false)
 
         val root = FrameLayout(context)
-        scrim = View(context).apply {
+        // No overlapping rendering, so fading it skips an offscreen layer per frame.
+        scrim = object : View(context) {
+            override fun hasOverlappingRendering() = false
+        }.apply {
             setBackgroundColor(Color.BLACK)
             alpha = 0f
         }
@@ -108,21 +112,22 @@ internal class SheetDialog(
         }
         setContentView(root)
 
-        window?.let { window ->
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            WindowCompat.setDecorFitsSystemWindows(window, false)
+        window?.apply {
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            WindowCompat.setDecorFitsSystemWindows(this, false)
         }
 
         root.post { slideIn() }
 
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
+        } else {
+            setOnKeyListener { _, keyCode, event ->
+                val back = keyCode == KeyEvent.KEYCODE_BACK
+                if (back && event.action == KeyEvent.ACTION_UP) onBack()
+                back
+            }
         }
-    }
-
-    @Deprecated("Below API 33; above it the OnBackInvokedCallback handles back.")
-    override fun onBackPressed() {
-        onBack()
     }
 
     /** The widget has drawn: its first `closable` message arrives as the modal opens. */
@@ -165,7 +170,7 @@ internal class SheetDialog(
         sheet.animate()
             .translationY(target)
             .setDuration(durationMs)
-            .setInterpolator(DecelerateInterpolator())
+            .setInterpolator(EASE_OUT)
             .setUpdateListener { setOffset(sheet.translationY) }
             .withEndAction(then)
     }
@@ -177,35 +182,36 @@ internal class SheetDialog(
 
         override fun onTouch(view: View, event: MotionEvent): Boolean {
             if (leaving) return false
-            // Raw coordinates for the tracker too: the event's own move with the handle.
-            val raw = MotionEvent.obtain(event).apply { setLocation(event.rawX, event.rawY) }
+            // The tracker reads the event's own coordinates, so shift them by the sheet's offset.
+            val rawY = event.rawY
+            val shift = sheet.translationY
+            event.offsetLocation(0f, shift)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     sheet.animate().cancel()
-                    startY = event.rawY
+                    startY = rawY
                     tracker?.recycle()
-                    tracker = VelocityTracker.obtain().apply { addMovement(raw) }
+                    tracker = VelocityTracker.obtain().apply { addMovement(event) }
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    tracker?.addMovement(raw)
-                    val dy = (event.rawY - startY).coerceAtLeast(0f)
+                    tracker?.addMovement(event)
+                    val dy = (rawY - startY).coerceAtLeast(0f)
                     setOffset(if (closable) dy else dy * RESIST)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val velocity = tracker?.run { addMovement(raw); computeCurrentVelocity(1000); yVelocity } ?: 0f
+                    val velocity = tracker?.run { addMovement(event); computeCurrentVelocity(1000); yVelocity } ?: 0f
                     tracker?.recycle()
                     tracker = null
                     val far = sheet.translationY > sheet.height * CLOSE_FRACTION
                     val fast = velocity > dp(FLING_DP_PER_S)
                     if (event.actionMasked == MotionEvent.ACTION_UP && closable && (far || fast)) {
-                        close(animated = true)
                         onSwipeDismissed()
                     } else {
                         slideTo(0f, IN_MS)
                     }
                 }
             }
-            raw.recycle()
+            event.offsetLocation(0f, -shift)
             return true
         }
     }
@@ -225,5 +231,6 @@ internal class SheetDialog(
         const val IN_MS = 250L
         const val OUT_MS = 200L
         val GRABBER_COLOR = Color.rgb(0xC7, 0xC7, 0xCC)
+        val EASE_OUT = DecelerateInterpolator()
     }
 }

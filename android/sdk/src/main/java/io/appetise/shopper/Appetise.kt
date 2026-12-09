@@ -130,9 +130,7 @@ object Appetise {
                 if (changed) readinessListeners.values.toList().forEach { it(message.isReady) }
                 flushPendingOpen()
             }
-            is Bridge.PageMessage.Closable -> {
-                sheet?.closable = message.closable
-            }
+            is Bridge.PageMessage.Closable -> sheet?.closable = message.closable
             Bridge.PageMessage.Closed -> dismissSheet()
             is Bridge.PageMessage.LinkHint -> host?.rememberAppUrl(message.appUrl, message.url)
             is Bridge.PageMessage.Event -> eventListeners[message.name]?.values?.toList()?.forEach { it(message.payload) }
