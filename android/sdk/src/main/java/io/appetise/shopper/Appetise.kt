@@ -109,7 +109,15 @@ object Appetise {
     private fun present(activity: Activity, host: WebViewHost) {
         if (sheet != null) return
         host.attach(activity)
-        sheet = SheetDialog(activity, host.webView) { host.send(Bridge.closeRequested("back")) }.also { it.show() }
+        sheet = SheetDialog(
+            activity,
+            host.webView,
+            onBack = { host.send(Bridge.closeRequested("back")) },
+            onSwipeDismissed = {
+                host.send(Bridge.closeRequested("dismiss"))
+                dismissSheet()
+            },
+        ).also { it.show() }
     }
 
     private fun handle(message: Bridge.PageMessage) {
@@ -122,7 +130,9 @@ object Appetise {
                 if (changed) readinessListeners.values.toList().forEach { it(message.isReady) }
                 flushPendingOpen()
             }
-            is Bridge.PageMessage.Closable -> if (message.closable) sheet?.reveal()
+            is Bridge.PageMessage.Closable -> {
+                sheet?.closable = message.closable
+            }
             Bridge.PageMessage.Closed -> dismissSheet()
             is Bridge.PageMessage.LinkHint -> host?.rememberAppUrl(message.appUrl, message.url)
             is Bridge.PageMessage.Event -> eventListeners[message.name]?.values?.toList()?.forEach { it(message.payload) }
@@ -135,14 +145,14 @@ object Appetise {
         if (isReady) host?.send(message) else dismissSheet()
     }
 
-    private fun dismissSheet() {
-        sheet?.dismiss()
+    private fun dismissSheet(animated: Boolean = true) {
+        sheet?.close(animated)
         sheet = null
         app?.let { host?.detach(it) }
     }
 
     private fun terminated() {
-        dismissSheet()
+        dismissSheet(animated = false)
         tearDown()
     }
 
@@ -166,7 +176,7 @@ object Appetise {
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {
-                if (sheet?.ownerActivity == activity) dismissSheet()
+                if (sheet?.ownerActivity == activity) dismissSheet(animated = false)
             }
         })
         application.registerComponentCallbacks(object : ComponentCallbacks2 {
