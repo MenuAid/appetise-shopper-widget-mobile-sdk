@@ -24,7 +24,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * The native sheet (D8): a full-height bottom sheet around the warm WebView, from platform views
+ * The native sheet: a full-height bottom sheet around the warm WebView, from platform views
  * only. The page keeps its own header; back goes to the page as a close request, and dragging the
  * grabber down closes the sheet unless the page says it can't be closed.
  */

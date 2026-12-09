@@ -25,7 +25,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         Appetise.configure(this, AppetiseConfiguration(
-            partner = intent.getStringExtra("partner") ?: "local-dev",
+            partner = intent.getStringExtra("partner") ?: "your-partner-id",
             countryCode = "NZ",
             apiBase = intent.getStringExtra("apiBase"),
             hostedPage = intent.getStringExtra("hostedPage") ?: "https://embed.appetise.io/m/v1/index.html",

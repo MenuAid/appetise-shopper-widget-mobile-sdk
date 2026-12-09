@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-/// The native sheet (D8): a large-detent page sheet around the warm WebView. The page keeps its own
+/// The native sheet: a large-detent page sheet around the warm WebView. The page keeps its own
 /// header; this only adds the native gestures and a loading cover until the widget has drawn.
 @MainActor
 final class SheetController: UIViewController {

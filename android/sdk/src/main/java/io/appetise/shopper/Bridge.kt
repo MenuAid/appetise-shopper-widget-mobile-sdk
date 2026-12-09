@@ -4,7 +4,7 @@ import android.net.Uri
 import org.json.JSONObject
 
 /**
- * The native half of the bridge protocol (mobile-sdk D3, D14). Messages are checked against the
+ * The native half of the bridge protocol. Messages are checked against the
  * schema the widget publishes at `m/v1/bridge-protocol.v1.schema.json`.
  */
 internal object Bridge {

@@ -13,6 +13,10 @@ git tag 0.1.0 && git push origin 0.1.0
 A version on Maven Central can never be replaced or deleted, so a broken release means a new
 version. Check CI is green on the commit first.
 
+## Credentials
+
+The Central Portal login, the user token and the signing key are in the team password manager.
+
 ## One-time setup
 
 The Release workflow fails at its first step until these are done.
@@ -26,7 +30,7 @@ The Release workflow fails at its first step until these are done.
 4. **Signing key.** Maven Central only accepts signed artifacts.
    ```bash
    gpg --full-generate-key                    # RSA 4096, a passphrase, no expiry or a long one
-   gpg --list-secret-keys --keyid-format SHORT   # the 8-character ID after rsa4096/
+   gpg --list-secret-keys --keyid-format LONG    # the 16-character ID after rsa4096/
    gpg --keyserver keyserver.ubuntu.com --send-keys <KEY_ID>
    gpg --export-secret-keys --armor <KEY_ID>  # the SIGNING_KEY secret, including the BEGIN/END lines
    ```

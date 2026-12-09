@@ -2,12 +2,12 @@ import SafariServices
 import UIKit
 import WebKit
 
-/// Owns the one warm WKWebView (D9): loads the hosted page, carries the bridge, and keeps every
-/// non-Appetise navigation out of it (D3, D7).
+/// Owns the one warm WKWebView: loads the hosted page, carries the bridge, and keeps every
+/// non-Appetise navigation out of it.
 @MainActor
 final class WebViewHost: NSObject {
-    /// Stable, so the widget's storage (its store selection) survives launches (D13), and kept
-    /// apart from any future supermarket WebView's (D6).
+    /// Stable, so the widget's storage (its store selection) survives launches, and kept
+    /// apart from any future supermarket WebView's.
     private static let dataStoreID = UUID(uuidString: "6E1D5C2A-2E0B-4E4C-9D4F-3B7A0C8E1F52")!
 
     let webView: WKWebView
@@ -127,7 +127,7 @@ final class WebViewHost: NSObject {
         appURLHints[url] = appURL
     }
 
-    /// D7: the supermarket's app first, then an in-app browser.
+    /// The supermarket's app first, then an in-app browser.
     private func openExternally(_ url: URL) {
         guard let appURL = appURLHints[url] else {
             Self.openInBrowser(url)

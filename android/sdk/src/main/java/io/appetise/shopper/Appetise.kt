@@ -13,7 +13,7 @@ import java.util.UUID
 
 /**
  * The Appetise shopper widget, as a native sheet. Names follow the web SDK's `window.Appetise`
- * (mobile-sdk D11): `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
+ * `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
  * for `destroy`, and `isReady` for `ready()`. Call from the main thread.
  */
 object Appetise {
@@ -82,7 +82,7 @@ object Appetise {
             return
         }
 
-        // D9: a refusal does nothing; the page has already emitted its reason.
+        // A refusal does nothing; the page has already emitted its reason.
         if (answered && !isReady) {
             log("open() ignored: ${notReadyReason?.wire ?: "not ready"}")
             return
@@ -161,7 +161,7 @@ object Appetise {
         pendingOpen = null
     }
 
-    /** Foreground re-asks /config after a failure (D9); low memory drops an idle page. */
+    /** Foreground re-asks /config after a failure; low memory drops an idle page. */
     private fun watch(application: Application) {
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0

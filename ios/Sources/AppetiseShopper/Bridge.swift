@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// The native half of the bridge protocol (mobile-sdk D3, D14). Messages are checked against
+/// The native half of the bridge protocol. Messages are checked against
 /// the schema the widget publishes at `m/v1/bridge-protocol.v1.schema.json`.
 enum Bridge {
     static let protocolVersion = 1

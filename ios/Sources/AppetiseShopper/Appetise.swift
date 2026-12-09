@@ -1,7 +1,7 @@
 import UIKit
 
 /// The Appetise shopper widget, as a native sheet. Names follow the web SDK's `window.Appetise`
-/// (mobile-sdk D11): `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
+/// `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
 /// for `destroy`, and `isReady` for `ready()`.
 @MainActor
 public enum Appetise {
@@ -109,7 +109,7 @@ final class Core {
             return
         }
 
-        // D9: a refusal does nothing; the page has already emitted its reason.
+        // A refusal does nothing; the page has already emitted its reason.
         if answered && !isReady {
             log("open() ignored: \(notReadyReason?.rawValue ?? "not ready")")
             return
