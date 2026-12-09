@@ -3,8 +3,8 @@
 Push a version tag (`0.1.0`, no `v`) on `main`. That releases both SDKs at once:
 
 - **iOS:** nothing to build. Swift Package Manager resolves the tag straight from this repo.
-- **Android:** the Release workflow tests the library, publishes `io.appetise:shopper:<tag>` to
-  Maven Central, and creates the GitHub release.
+- **Android:** once a reviewer approves the `release` environment, the Release workflow tests the
+  library, publishes `io.appetise:shopper:<tag>` to Maven Central, and creates the GitHub release.
 
 ```bash
 git tag 0.1.0 && git push origin 0.1.0
@@ -31,14 +31,26 @@ The Release workflow fails at its first step until these are done.
    gpg --export-secret-keys --armor <KEY_ID>  # the SIGNING_KEY secret, including the BEGIN/END lines
    ```
    Keep the key and passphrase in the team password manager. Losing them means a new key.
-5. **Repository secrets.** In this repo's Settings › Secrets and variables › Actions:
+5. **Release environment.** In Settings › Environments, create `release`:
+   - **Required reviewers:** one or two people who must approve each publish.
+   - **Deployment branches and tags:** selected tags only, matching `*.*.*`.
+   - **Environment secrets:**
 
-   | Secret | Value |
-   | --- | --- |
-   | `MAVEN_CENTRAL_USERNAME` | User token username |
-   | `MAVEN_CENTRAL_PASSWORD` | User token password |
-   | `SIGNING_KEY` | The armored private key |
-   | `SIGNING_KEY_PASSWORD` | Its passphrase |
+     | Secret | Value |
+     | --- | --- |
+     | `MAVEN_CENTRAL_USERNAME` | User token username |
+     | `MAVEN_CENTRAL_PASSWORD` | User token password |
+     | `SIGNING_KEY` | The armored private key |
+     | `SIGNING_KEY_PASSWORD` | Its passphrase |
+
+   Put them here, not under repository secrets, so only an approved release job can read them.
+6. **Tag ruleset.** In Settings › Rules › Rulesets, add a tag ruleset targeting `*.*.*` that
+   restricts creation, update and deletion to admins. A Swift version is its tag, so moving or
+   deleting one breaks every app pinned to it.
+7. **Repository settings.**
+   - Settings › Actions › General: keep "Require approval for all outside collaborators" (or
+     first-time contributors) for fork pull request workflows.
+   - Settings › Code security: turn on private vulnerability reporting.
 
 ## Trying a release locally
 
