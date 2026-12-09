@@ -154,6 +154,7 @@ final class Core {
             self?.host?.send(Bridge.closeRequested(via: "dismiss"))
             self?.sheet = nil
         }
+        sheet.onDisappear = { [weak host] in host?.park() }
         self.sheet = sheet
         presenter.present(sheet, animated: true)
     }
@@ -204,6 +205,7 @@ final class Core {
     }
 
     private func tearDown() {
+        host?.unpark()
         host = nil
         answered = false
         pendingOpen = nil

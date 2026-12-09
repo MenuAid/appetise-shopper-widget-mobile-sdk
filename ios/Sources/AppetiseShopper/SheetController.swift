@@ -6,6 +6,8 @@ import WebKit
 @MainActor
 final class SheetController: UIViewController {
     var onSwipeDismissed: (() -> Void)?
+    /// After the web view leaves the sheet, so the host can keep it in a window.
+    var onDisappear: (() -> Void)?
 
     private let webView: WKWebView
     private let cover = UIView()
@@ -73,6 +75,7 @@ final class SheetController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         webView.removeFromSuperview()
+        onDisappear?()
     }
 }
 

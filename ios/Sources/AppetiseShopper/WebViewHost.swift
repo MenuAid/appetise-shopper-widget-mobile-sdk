@@ -54,8 +54,65 @@ final class WebViewHost: NSObject {
             return
         }
         loaded = true
+        // Not inline: preload can run inside a SwiftUI view update, which a window change would disturb.
+        DispatchQueue.main.async { [weak self] in self?.park() }
         webView.load(URLRequest(url: url))
     }
+
+    /// WebKit suspends a web view outside any window once its page loads, which stalls the
+    /// page's config call and so readiness. Between sheets it waits here, in the app's window.
+    func park() {
+        guard webView.superview == nil else { return }
+        guard let window = UIApplication.shared.hostWindow else {
+            parkWhenWindowAppears()
+            return
+        }
+        if parking.superview !== window {
+            window.addSubview(parking)
+        }
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        webView.frame = parking.bounds
+        parking.addSubview(webView)
+    }
+
+    /// Preload can run before the app has a window, e.g. from `didFinishLaunching`.
+    private func parkWhenWindowAppears() {
+        guard windowObserver == nil else { return }
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.stopWaitingForWindow()
+                self.park()
+            }
+        }
+    }
+
+    private func stopWaitingForWindow() {
+        if let windowObserver {
+            NotificationCenter.default.removeObserver(windowObserver)
+        }
+        windowObserver = nil
+    }
+
+    func unpark() {
+        stopWaitingForWindow()
+        if webView.superview === parking {
+            webView.removeFromSuperview()
+        }
+        parking.removeFromSuperview()
+    }
+
+    private var windowObserver: NSObjectProtocol?
+
+    private let parking: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        view.alpha = 0.01
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        return view
+    }()
 
     func send(_ message: [String: Any]) {
         guard let script = Bridge.script(for: message) else { return }
@@ -172,12 +229,13 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 }
 
 extension UIApplication {
+    var hostWindow: UIWindow? {
+        let windows = connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.first(where: \.isKeyWindow) ?? windows.first
+    }
+
     var topViewController: UIViewController? {
-        let window = connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
-        var top = window?.rootViewController
+        var top = hostWindow?.rootViewController
         while let presented = top?.presentedViewController {
             top = presented
         }
