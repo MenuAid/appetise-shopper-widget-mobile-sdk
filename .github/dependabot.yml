@@ -5,3 +5,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A new release waits 3 days before it's offered, as with min-release-age in our npm repos.
+    cooldown:
+      default-days: 3
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
