@@ -26,5 +26,8 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":sdk"))
+    // A partner app adds the published SDK instead: implementation("io.appetise:shopper:0.1.0")
+    // Local module by default; `-PsdkVersion=0.1.0` builds against the published artifact.
+    val sdkVersion = providers.gradleProperty("sdkVersion").orNull
+    if (sdkVersion != null) implementation("io.appetise:shopper:$sdkVersion") else implementation(project(":sdk"))
 }

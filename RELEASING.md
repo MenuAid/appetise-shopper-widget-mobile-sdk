@@ -60,3 +60,8 @@ The Release workflow fails at its first step until these are done.
 
 `cd android && ./gradlew :sdk:publishToMavenLocal -PVERSION_NAME=0.0.0-local` builds the artifacts
 into `~/.m2` without signing or uploading.
+
+## Checking a release
+
+Once a version is on Maven Central, run the Android example against it rather than the local
+module: `cd android && ./gradlew :example:installDebug -PsdkVersion=0.1.0`.
