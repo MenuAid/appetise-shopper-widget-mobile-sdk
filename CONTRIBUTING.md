@@ -12,7 +12,8 @@ development; partners never set them.
 - Android: `cd android && ./gradlew :sdk:testDebugUnitTest`.
 - iOS: CI builds the package through the root `Package.swift`:
   `xcodebuild -scheme AppetiseShopper -destination 'generic/platform=iOS Simulator' build`. This
-  needs the iOS platform matching the installed Xcode.
+  needs the iOS platform matching the installed Xcode. Run the unit tests on a simulator:
+  `xcodebuild test -scheme AppetiseShopper -destination 'platform=iOS Simulator,name=iPhone 17'`.
 
 ## Examples
 

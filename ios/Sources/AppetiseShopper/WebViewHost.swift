@@ -39,8 +39,7 @@ final class WebViewHost: NSObject {
         config.userContentController.add(WeakMessageHandler(self), name: Bridge.handlerName)
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.backgroundColor = .white
-        webView.isOpaque = true
+        paint(nil)
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsLinkPreview = false
@@ -113,6 +112,17 @@ final class WebViewHost: NSObject {
         view.accessibilityElementsHidden = true
         return view
     }()
+
+    /// What shows before the page paints; the page's own colour, else white.
+    private(set) var sheetColour: UIColor = .white
+
+    /// Unthemed stays opaque white.
+    func paint(_ colour: UIColor?) {
+        sheetColour = colour ?? .white
+        webView.isOpaque = colour == nil
+        webView.backgroundColor = sheetColour
+        webView.scrollView.backgroundColor = sheetColour
+    }
 
     func send(_ message: [String: Any]) {
         guard let script = Bridge.script(for: message) else { return }

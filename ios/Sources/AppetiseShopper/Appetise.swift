@@ -149,7 +149,7 @@ final class Core {
     private func present(_ host: WebViewHost, from presenter: UIViewController?) {
         guard sheet == nil, let presenter = presenter ?? UIApplication.shared.topViewController else { return }
 
-        let sheet = SheetController(webView: host.webView)
+        let sheet = SheetController(webView: host.webView, sheetColour: host.sheetColour)
         sheet.onSwipeDismissed = { [weak self] in
             self?.host?.send(Bridge.closeRequested(via: "dismiss"))
             self?.sheet = nil
@@ -161,7 +161,11 @@ final class Core {
 
     private func handle(_ message: Bridge.PageMessage) {
         switch message {
-        case .readiness(let ready, let reason):
+        case .readiness(let ready, let reason, let sheetColour):
+            if let host {
+                host.paint(sheetColour)
+                sheet?.sheetColour = host.sheetColour
+            }
             let changed = ready != isReady || !answered
             answered = true
             isReady = ready

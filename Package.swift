@@ -14,5 +14,10 @@ let package = Package(
             path: "ios/Sources/AppetiseShopper",
             resources: [.copy("Resources/PrivacyInfo.xcprivacy")]
         ),
+        .testTarget(
+            name: "AppetiseShopperTests",
+            dependencies: ["AppetiseShopper"],
+            path: "ios/Tests/AppetiseShopperTests"
+        ),
     ]
 )

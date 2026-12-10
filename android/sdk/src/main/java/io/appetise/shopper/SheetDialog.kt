@@ -31,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat
 internal class SheetDialog(
     activity: Activity,
     private val webView: WebView,
+    sheetColour: Int,
     private val onBack: () -> Unit,
     private val onSwipeDismissed: () -> Unit,
 ) : Dialog(activity, R.style.Appetise_Sheet) {
@@ -46,6 +47,12 @@ internal class SheetDialog(
         set(value) {
             field = value
             if (value) reveal()
+        }
+
+    var sheetColour: Int = sheetColour
+        set(value) {
+            field = value
+            if (::cover.isInitialized) paint()
         }
 
     init {
@@ -70,7 +77,6 @@ internal class SheetDialog(
         val radius = dp(12).toFloat()
         sheet = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
                 cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
             }
             clipToOutline = true
@@ -79,7 +85,6 @@ internal class SheetDialog(
         sheet.addView(webView, matchParent().apply { topMargin = dp(HANDLE_HEIGHT) })
 
         cover = FrameLayout(context).apply {
-            setBackgroundColor(Color.WHITE)
             addView(ProgressBar(context), FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -88,6 +93,7 @@ internal class SheetDialog(
         }
         if (revealed) cover.visibility = View.GONE
         sheet.addView(cover, matchParent())
+        paint()
 
         val grabber = View(context).apply {
             background = GradientDrawable().apply {
@@ -128,6 +134,11 @@ internal class SheetDialog(
                 back
             }
         }
+    }
+
+    private fun paint() {
+        (sheet.background as GradientDrawable).setColor(sheetColour)
+        cover.setBackgroundColor(sheetColour)
     }
 
     /** The widget has drawn: its first `closable` message arrives as the modal opens. */

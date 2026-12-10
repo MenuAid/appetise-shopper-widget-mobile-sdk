@@ -112,6 +112,7 @@ object Appetise {
         sheet = SheetDialog(
             activity,
             host.webView,
+            host.sheetColour,
             onBack = { host.send(Bridge.closeRequested("back")) },
             onSwipeDismissed = {
                 host.send(Bridge.closeRequested("dismiss"))
@@ -123,6 +124,10 @@ object Appetise {
     private fun handle(message: Bridge.PageMessage) {
         when (message) {
             is Bridge.PageMessage.Readiness -> {
+                host?.let {
+                    it.paint(message.sheetColour)
+                    sheet?.sheetColour = it.sheetColour
+                }
                 val changed = message.isReady != isReady || !answered
                 answered = true
                 isReady = message.isReady

@@ -44,7 +44,7 @@ internal class WebViewHost(
 
     init {
         WebView.setWebContentsDebuggingEnabled(configuration.debug)
-        webView.setBackgroundColor(Color.WHITE)
+        paint(null)
         webView.overScrollMode = WebView.OVER_SCROLL_NEVER
         webView.settings.apply {
             javaScriptEnabled = true
@@ -77,6 +77,15 @@ internal class WebViewHost(
         val tablet = (app.resources.configuration.screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK) >=
             Configuration.SCREENLAYOUT_SIZE_LARGE
         webView.loadUrl(Bridge.pageUrl(configuration, app.packageName, info?.versionName ?: "0", tablet))
+    }
+
+    /** What shows before the page paints; the page's own colour, else white. */
+    var sheetColour = Color.WHITE
+        private set
+
+    fun paint(colour: Int?) {
+        sheetColour = colour ?: Color.WHITE
+        webView.setBackgroundColor(sheetColour)
     }
 
     fun send(message: org.json.JSONObject) {
