@@ -1,19 +1,25 @@
 import UIKit
 import WebKit
 
-/// The native sheet (D8): a large-detent page sheet around the warm WebView. The page keeps its own
+/// The native sheet: a large-detent page sheet around the warm WebView. The page keeps its own
 /// header; this only adds the native gestures and a loading cover until the widget has drawn.
 @MainActor
 final class SheetController: UIViewController {
     var onSwipeDismissed: (() -> Void)?
+    /// After the web view leaves the sheet, so the host can keep it in a window.
+    var onDisappear: (() -> Void)?
 
     private let webView: WKWebView
+    var sheetColour: UIColor {
+        didSet { if isViewLoaded { paint() } }
+    }
     private let cover = UIView()
     private let spinner = UIActivityIndicatorView(style: .large)
     private static let grabberClearance: CGFloat = 14
 
-    init(webView: WKWebView) {
+    init(webView: WKWebView, sheetColour: UIColor) {
         self.webView = webView
+        self.sheetColour = sheetColour
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .pageSheet
         if let sheet = sheetPresentationController {
@@ -29,13 +35,11 @@ final class SheetController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .white
         presentationController?.delegate = self
 
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
 
-        cover.backgroundColor = .white
         cover.translatesAutoresizingMaskIntoConstraints = false
         spinner.translatesAutoresizingMaskIntoConstraints = false
         spinner.startAnimating()
@@ -55,6 +59,12 @@ final class SheetController: UIViewController {
             spinner.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
             spinner.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
         ])
+        paint()
+    }
+
+    private func paint() {
+        view.backgroundColor = sheetColour
+        cover.backgroundColor = sheetColour
     }
 
     /// The widget has drawn: its first `closable` message arrives as the modal opens.
@@ -73,6 +83,7 @@ final class SheetController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         webView.removeFromSuperview()
+        onDisappear?()
     }
 }
 

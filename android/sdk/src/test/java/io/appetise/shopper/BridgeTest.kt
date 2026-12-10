@@ -25,6 +25,37 @@ class BridgeTest {
     }
 
     @Test
+    fun readsReadinessSheetColour() {
+        assertEquals(
+            Bridge.PageMessage.Readiness(true, null, 0xFF2A2A2C.toInt()),
+            Bridge.read("""{"v":1,"type":"readiness","isReady":true,"sheetColour":"#2A2a2c"}"""),
+        )
+        assertEquals(
+            Bridge.PageMessage.Readiness(true, null, null),
+            Bridge.read("""{"v":1,"type":"readiness","isReady":true}"""),
+        )
+    }
+
+    @Test
+    fun ignoresMalformedSheetColourButKeepsReadiness() {
+        listOf(
+            """"#1c1c1"""",
+            """"1c1c1e0"""",
+            """"#1c1c1g"""",
+            """"#ff1c1c1e"""",
+            """"red"""",
+            """1842206""",
+            """{"background":"#1c1c1e"}""",
+        ).forEach { colour ->
+            assertEquals(
+                colour,
+                Bridge.PageMessage.Readiness(true, null, null),
+                Bridge.read("""{"v":1,"type":"readiness","isReady":true,"sheetColour":$colour}"""),
+            )
+        }
+    }
+
+    @Test
     fun dropsOffProtocolMessages() {
         assertNull(Bridge.read("""{"v":2,"type":"closed"}"""))
         assertNull(Bridge.read("""{"v":1,"type":"eval","code":"x"}"""))

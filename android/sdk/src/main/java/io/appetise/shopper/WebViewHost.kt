@@ -21,8 +21,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
 /**
- * Owns the one warm WebView (D9): loads the hosted page, carries the bridge, and keeps every
- * non-Appetise navigation out of it (D3, D7).
+ * Owns the one warm WebView: loads the hosted page, carries the bridge, and keeps every
+ * non-Appetise navigation out of it.
  */
 @SuppressLint("SetJavaScriptEnabled")
 internal class WebViewHost(
@@ -44,11 +44,11 @@ internal class WebViewHost(
 
     init {
         WebView.setWebContentsDebuggingEnabled(configuration.debug)
-        webView.setBackgroundColor(Color.WHITE)
+        paint(null)
         webView.overScrollMode = WebView.OVER_SCROLL_NEVER
         webView.settings.apply {
             javaScriptEnabled = true
-            // D13: the store selection lives in localStorage.
+            // The store selection lives in localStorage.
             domStorageEnabled = true
             setSupportMultipleWindows(true)
             setSupportZoom(false)
@@ -79,6 +79,15 @@ internal class WebViewHost(
         webView.loadUrl(Bridge.pageUrl(configuration, app.packageName, info?.versionName ?: "0", tablet))
     }
 
+    /** What shows before the page paints; the page's own colour, else white. */
+    var sheetColour = Color.WHITE
+        private set
+
+    fun paint(colour: Int?) {
+        sheetColour = colour ?: Color.WHITE
+        webView.setBackgroundColor(sheetColour)
+    }
+
     fun send(message: org.json.JSONObject) {
         webView.evaluateJavascript(Bridge.script(message), null)
     }
@@ -87,7 +96,7 @@ internal class WebViewHost(
         appUrlHints[url] = appUrl
     }
 
-    /** D7: the supermarket's app first, then a Custom Tab, which shares Chrome's sign-in. */
+    /** The supermarket's app first, then a Custom Tab, which shares Chrome's sign-in. */
     private fun openExternally(url: String, from: Context) {
         val deepLink = appUrlHints[url]
         if (deepLink != null) {
@@ -140,7 +149,7 @@ internal class WebViewHost(
         return host in allowedHosts || host.endsWith(".appetise.io")
     }
 
-    /** True when the URL stays in the WebView; anything else opens outside it (D7). */
+    /** True when the URL stays in the WebView; anything else opens outside it. */
     private fun route(url: Uri, from: Context): Boolean {
         if (isAppetise(url)) return true
         openExternally(url.toString(), from)

@@ -1,0 +1,62 @@
+# Releasing
+
+Push a version tag (`0.1.0`, no `v`) on `main`. That releases both SDKs at once:
+
+- **iOS:** nothing to build. Swift Package Manager resolves the tag straight from this repo.
+- **Android:** once a reviewer approves the `release` environment, the Release workflow tests the
+  library, publishes `io.appetise:shopper:<tag>` to Maven Central, and creates the GitHub release.
+
+```bash
+git tag 0.1.0 && git push origin 0.1.0
+```
+
+A version on Maven Central can never be replaced or deleted, so a broken release means a new
+version. Check CI is green on the commit first.
+
+## Credentials
+
+The Central Portal login, the user token and the signing key are in the team password manager.
+
+## One-time setup
+
+The Release workflow fails at its first step until these are done.
+
+1. **Central Portal account.** Sign up at https://central.sonatype.com with a shared Appetise
+   login, not a personal one.
+2. **Namespace.** Under Namespaces, add `io.appetise`. Verify it with the DNS TXT record the portal
+   gives you on `appetise.io`.
+3. **User token.** Under Account › Generate User Token. Its username and password are the
+   `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` secrets.
+4. **Signing key.** Maven Central only accepts signed artifacts.
+   ```bash
+   gpg --full-generate-key                    # RSA 4096, a passphrase, no expiry or a long one
+   gpg --list-secret-keys --keyid-format LONG    # the 16-character ID after rsa4096/
+   gpg --keyserver keyserver.ubuntu.com --send-keys <KEY_ID>
+   gpg --export-secret-keys --armor <KEY_ID>  # the SIGNING_KEY secret, including the BEGIN/END lines
+   ```
+   Keep the key and passphrase in the team password manager. Losing them means a new key.
+5. **Release environment.** In Settings › Environments, create `release`:
+   - **Required reviewers:** one or two people who must approve each publish.
+   - **Deployment branches and tags:** selected tags only, matching `*.*.*`.
+   - **Environment secrets:**
+
+     | Secret | Value |
+     | --- | --- |
+     | `MAVEN_CENTRAL_USERNAME` | User token username |
+     | `MAVEN_CENTRAL_PASSWORD` | User token password |
+     | `SIGNING_KEY` | The armored private key |
+     | `SIGNING_KEY_PASSWORD` | Its passphrase |
+
+   Put them here, not under repository secrets, so only an approved release job can read them.
+6. **Tag ruleset.** In Settings › Rules › Rulesets, add a tag ruleset targeting `*.*.*` that
+   restricts creation, update and deletion to admins. A Swift version is its tag, so moving or
+   deleting one breaks every app pinned to it.
+7. **Repository settings.**
+   - Settings › Actions › General: keep "Require approval for all outside collaborators" (or
+     first-time contributors) for fork pull request workflows.
+   - Settings › Code security: turn on private vulnerability reporting.
+
+## Trying a release locally
+
+`cd android && ./gradlew :sdk:publishToMavenLocal -PVERSION_NAME=0.0.0-local` builds the artifacts
+into `~/.m2` without signing or uploading.

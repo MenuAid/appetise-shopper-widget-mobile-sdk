@@ -2,12 +2,12 @@ import SafariServices
 import UIKit
 import WebKit
 
-/// Owns the one warm WKWebView (D9): loads the hosted page, carries the bridge, and keeps every
-/// non-Appetise navigation out of it (D3, D7).
+/// Owns the one warm WKWebView: loads the hosted page, carries the bridge, and keeps every
+/// non-Appetise navigation out of it.
 @MainActor
 final class WebViewHost: NSObject {
-    /// Stable, so the widget's storage (its store selection) survives launches (D13), and kept
-    /// apart from any future supermarket WebView's (D6).
+    /// Stable, so the widget's storage (its store selection) survives launches, and kept
+    /// apart from any future supermarket WebView's.
     private static let dataStoreID = UUID(uuidString: "6E1D5C2A-2E0B-4E4C-9D4F-3B7A0C8E1F52")!
 
     let webView: WKWebView
@@ -39,8 +39,7 @@ final class WebViewHost: NSObject {
         config.userContentController.add(WeakMessageHandler(self), name: Bridge.handlerName)
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.backgroundColor = .white
-        webView.isOpaque = true
+        paint(nil)
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsLinkPreview = false
@@ -54,7 +53,75 @@ final class WebViewHost: NSObject {
             return
         }
         loaded = true
+        // Not inline: preload can run inside a SwiftUI view update, which a window change would disturb.
+        DispatchQueue.main.async { [weak self] in self?.park() }
         webView.load(URLRequest(url: url))
+    }
+
+    /// WebKit suspends a web view outside any window once its page loads, which stalls the
+    /// page's config call and so readiness. Between sheets it waits here, in the app's window.
+    func park() {
+        guard webView.superview == nil else { return }
+        guard let window = UIApplication.shared.hostWindow else {
+            parkWhenWindowAppears()
+            return
+        }
+        if parking.superview !== window {
+            window.addSubview(parking)
+        }
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        webView.frame = parking.bounds
+        parking.addSubview(webView)
+    }
+
+    /// Preload can run before the app has a window, e.g. from `didFinishLaunching`.
+    private func parkWhenWindowAppears() {
+        guard windowObserver == nil else { return }
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.stopWaitingForWindow()
+                self.park()
+            }
+        }
+    }
+
+    private func stopWaitingForWindow() {
+        if let windowObserver {
+            NotificationCenter.default.removeObserver(windowObserver)
+        }
+        windowObserver = nil
+    }
+
+    func unpark() {
+        stopWaitingForWindow()
+        if webView.superview === parking {
+            webView.removeFromSuperview()
+        }
+        parking.removeFromSuperview()
+    }
+
+    private var windowObserver: NSObjectProtocol?
+
+    private let parking: UIView = {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        view.alpha = 0.01
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        return view
+    }()
+
+    /// What shows before the page paints; the page's own colour, else white.
+    private(set) var sheetColour: UIColor = .white
+
+    /// Unthemed stays opaque white.
+    func paint(_ colour: UIColor?) {
+        sheetColour = colour ?? .white
+        webView.isOpaque = colour == nil
+        webView.backgroundColor = sheetColour
+        webView.scrollView.backgroundColor = sheetColour
     }
 
     func send(_ message: [String: Any]) {
@@ -70,7 +137,7 @@ final class WebViewHost: NSObject {
         appURLHints[url] = appURL
     }
 
-    /// D7: the supermarket's app first, then an in-app browser.
+    /// The supermarket's app first, then an in-app browser.
     private func openExternally(_ url: URL) {
         guard let appURL = appURLHints[url] else {
             Self.openInBrowser(url)
@@ -172,12 +239,13 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 }
 
 extension UIApplication {
+    var hostWindow: UIWindow? {
+        let windows = connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.first(where: \.isKeyWindow) ?? windows.first
+    }
+
     var topViewController: UIViewController? {
-        let window = connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
-        var top = window?.rootViewController
+        var top = hostWindow?.rootViewController
         while let presented = top?.presentedViewController {
             top = presented
         }

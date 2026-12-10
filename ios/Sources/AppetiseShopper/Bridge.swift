@@ -1,14 +1,14 @@
 import Foundation
 import UIKit
 
-/// The native half of the bridge protocol (mobile-sdk D3, D14). Messages are checked against
+/// The native half of the bridge protocol. Messages are checked against
 /// the schema the widget publishes at `m/v1/bridge-protocol.v1.schema.json`.
 enum Bridge {
     static let protocolVersion = 1
     static let handlerName = "appetiseHost"
 
     enum PageMessage: Equatable {
-        case readiness(isReady: Bool, reason: AppetiseNotReadyReason?)
+        case readiness(isReady: Bool, reason: AppetiseNotReadyReason?, sheetColour: UIColor?)
         case closable(Bool)
         case closed
         case linkHint(url: URL, appURL: URL)
@@ -26,7 +26,11 @@ enum Bridge {
         switch type {
         case "readiness":
             guard let isReady = message["isReady"] as? Bool else { return nil }
-            return .readiness(isReady: isReady, reason: (message["notReadyReason"] as? String).flatMap(AppetiseNotReadyReason.init))
+            return .readiness(
+                isReady: isReady,
+                reason: (message["notReadyReason"] as? String).flatMap(AppetiseNotReadyReason.init),
+                sheetColour: colour(message["sheetColour"])
+            )
         case "closable":
             guard let closable = message["closable"] as? Bool else { return nil }
             return .closable(closable)
@@ -102,12 +106,31 @@ enum Bridge {
         return components?.url
     }
 
+    /// `#rrggbb` only. A malformed colour is dropped, never the readiness it came with.
+    private static func colour(_ value: Any?) -> UIColor? {
+        guard let string = value as? String, string.count == 7, string.first == "#" else { return nil }
+        let digits = string.dropFirst()
+        guard digits.allSatisfy(\.isHexDigit), let rgb = UInt32(digits, radix: 16) else { return nil }
+        return UIColor(rgb: rgb)
+    }
+
     private static func webURL(_ value: Any?) -> URL? {
         guard let string = value as? String, let url = URL(string: string),
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
             return nil
         }
         return url
+    }
+}
+
+extension UIColor {
+    convenience init(rgb: UInt32) {
+        self.init(
+            red: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: 1
+        )
     }
 }
 

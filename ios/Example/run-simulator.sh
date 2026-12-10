@@ -48,6 +48,6 @@ codesign --force --sign - "$app" >/dev/null
 xcrun simctl install "$udid" "$app"
 SIMCTL_CHILD_APPETISE_HOSTED_PAGE="${APPETISE_HOSTED_PAGE:-}" \
 SIMCTL_CHILD_APPETISE_API_BASE="${APPETISE_API_BASE:-}" \
-SIMCTL_CHILD_APPETISE_PARTNER="${APPETISE_PARTNER:-local-dev}" \
+SIMCTL_CHILD_APPETISE_PARTNER="${APPETISE_PARTNER:-your-partner-id}" \
 SIMCTL_CHILD_APPETISE_AUTO_OPEN="${APPETISE_AUTO_OPEN:-}" \
   xcrun simctl launch "$udid" com.appetise.tester

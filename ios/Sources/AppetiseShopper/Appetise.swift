@@ -1,7 +1,7 @@
 import UIKit
 
 /// The Appetise shopper widget, as a native sheet. Names follow the web SDK's `window.Appetise`
-/// (mobile-sdk D11): `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
+/// `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
 /// for `destroy`, and `isReady` for `ready()`.
 @MainActor
 public enum Appetise {
@@ -109,7 +109,7 @@ final class Core {
             return
         }
 
-        // D9: a refusal does nothing; the page has already emitted its reason.
+        // A refusal does nothing; the page has already emitted its reason.
         if answered && !isReady {
             log("open() ignored: \(notReadyReason?.rawValue ?? "not ready")")
             return
@@ -149,18 +149,23 @@ final class Core {
     private func present(_ host: WebViewHost, from presenter: UIViewController?) {
         guard sheet == nil, let presenter = presenter ?? UIApplication.shared.topViewController else { return }
 
-        let sheet = SheetController(webView: host.webView)
+        let sheet = SheetController(webView: host.webView, sheetColour: host.sheetColour)
         sheet.onSwipeDismissed = { [weak self] in
             self?.host?.send(Bridge.closeRequested(via: "dismiss"))
             self?.sheet = nil
         }
+        sheet.onDisappear = { [weak host] in host?.park() }
         self.sheet = sheet
         presenter.present(sheet, animated: true)
     }
 
     private func handle(_ message: Bridge.PageMessage) {
         switch message {
-        case .readiness(let ready, let reason):
+        case .readiness(let ready, let reason, let sheetColour):
+            if let host {
+                host.paint(sheetColour)
+                sheet?.sheetColour = host.sheetColour
+            }
             let changed = ready != isReady || !answered
             answered = true
             isReady = ready
@@ -204,6 +209,7 @@ final class Core {
     }
 
     private func tearDown() {
+        host?.unpark()
         host = nil
         answered = false
         pendingOpen = nil

@@ -13,7 +13,7 @@ import java.util.UUID
 
 /**
  * The Appetise shopper widget, as a native sheet. Names follow the web SDK's `window.Appetise`
- * (mobile-sdk D11): `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
+ * `configure`, `open` for `render`, `openRecipe` for `renderRecipe`, `close`
  * for `destroy`, and `isReady` for `ready()`. Call from the main thread.
  */
 object Appetise {
@@ -82,7 +82,7 @@ object Appetise {
             return
         }
 
-        // D9: a refusal does nothing; the page has already emitted its reason.
+        // A refusal does nothing; the page has already emitted its reason.
         if (answered && !isReady) {
             log("open() ignored: ${notReadyReason?.wire ?: "not ready"}")
             return
@@ -109,12 +109,25 @@ object Appetise {
     private fun present(activity: Activity, host: WebViewHost) {
         if (sheet != null) return
         host.attach(activity)
-        sheet = SheetDialog(activity, host.webView) { host.send(Bridge.closeRequested("back")) }.also { it.show() }
+        sheet = SheetDialog(
+            activity,
+            host.webView,
+            host.sheetColour,
+            onBack = { host.send(Bridge.closeRequested("back")) },
+            onSwipeDismissed = {
+                host.send(Bridge.closeRequested("dismiss"))
+                dismissSheet()
+            },
+        ).also { it.show() }
     }
 
     private fun handle(message: Bridge.PageMessage) {
         when (message) {
             is Bridge.PageMessage.Readiness -> {
+                host?.let {
+                    it.paint(message.sheetColour)
+                    sheet?.sheetColour = it.sheetColour
+                }
                 val changed = message.isReady != isReady || !answered
                 answered = true
                 isReady = message.isReady
@@ -122,7 +135,7 @@ object Appetise {
                 if (changed) readinessListeners.values.toList().forEach { it(message.isReady) }
                 flushPendingOpen()
             }
-            is Bridge.PageMessage.Closable -> if (message.closable) sheet?.reveal()
+            is Bridge.PageMessage.Closable -> sheet?.closable = message.closable
             Bridge.PageMessage.Closed -> dismissSheet()
             is Bridge.PageMessage.LinkHint -> host?.rememberAppUrl(message.appUrl, message.url)
             is Bridge.PageMessage.Event -> eventListeners[message.name]?.values?.toList()?.forEach { it(message.payload) }
@@ -135,14 +148,14 @@ object Appetise {
         if (isReady) host?.send(message) else dismissSheet()
     }
 
-    private fun dismissSheet() {
-        sheet?.dismiss()
+    private fun dismissSheet(animated: Boolean = true) {
+        sheet?.close(animated)
         sheet = null
         app?.let { host?.detach(it) }
     }
 
     private fun terminated() {
-        dismissSheet()
+        dismissSheet(animated = false)
         tearDown()
     }
 
@@ -153,7 +166,7 @@ object Appetise {
         pendingOpen = null
     }
 
-    /** Foreground re-asks /config after a failure (D9); low memory drops an idle page. */
+    /** Foreground re-asks /config after a failure; low memory drops an idle page. */
     private fun watch(application: Application) {
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
@@ -166,7 +179,7 @@ object Appetise {
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {
-                if (sheet?.ownerActivity == activity) dismissSheet()
+                if (sheet?.ownerActivity == activity) dismissSheet(animated = false)
             }
         })
         application.registerComponentCallbacks(object : ComponentCallbacks2 {

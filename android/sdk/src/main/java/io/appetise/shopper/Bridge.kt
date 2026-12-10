@@ -4,7 +4,7 @@ import android.net.Uri
 import org.json.JSONObject
 
 /**
- * The native half of the bridge protocol (mobile-sdk D3, D14). Messages are checked against the
+ * The native half of the bridge protocol. Messages are checked against the
  * schema the widget publishes at `m/v1/bridge-protocol.v1.schema.json`.
  */
 internal object Bridge {
@@ -13,7 +13,12 @@ internal object Bridge {
     const val SDK_VERSION = "0.1.0"
 
     sealed class PageMessage {
-        data class Readiness(val isReady: Boolean, val reason: AppetiseNotReadyReason?) : PageMessage()
+        data class Readiness(
+            val isReady: Boolean,
+            val reason: AppetiseNotReadyReason?,
+            /** Opaque ARGB, to paint the sheet before the page does. */
+            val sheetColour: Int? = null,
+        ) : PageMessage()
         data class Closable(val closable: Boolean) : PageMessage()
         data object Closed : PageMessage()
         data class LinkHint(val url: String, val appUrl: String) : PageMessage()
@@ -30,6 +35,7 @@ internal object Bridge {
                 PageMessage.Readiness(
                     message.getBoolean("isReady"),
                     AppetiseNotReadyReason.from(message.optString("notReadyReason").ifEmpty { null }),
+                    rgb(message.opt("sheetColour")),
                 )
             } else null
             "closable" -> if (message.has("closable")) PageMessage.Closable(message.getBoolean("closable")) else null
@@ -80,6 +86,18 @@ internal object Bridge {
         val base = configuration.hostedPage.substringBefore('#')
         return "$base#context=${Uri.encode(context.toString())}"
     }
+
+    /**
+     * `#rrggbb` only, as opaque ARGB; a malformed colour is dropped, never the readiness it came with.
+     * Not `Color.parseColor`, which also takes names and alpha.
+     */
+    private fun rgb(value: Any?): Int? {
+        if (value !is String || !HEX.matches(value)) return null
+        return value.substring(1).toInt(16) or OPAQUE
+    }
+
+    private val HEX = Regex("#[0-9a-fA-F]{6}")
+    private const val OPAQUE = -0x1000000
 
     private fun envelope(type: String): JSONObject = JSONObject().put("v", PROTOCOL_VERSION).put("type", type)
 

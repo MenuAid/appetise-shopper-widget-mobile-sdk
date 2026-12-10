@@ -1,8 +1,10 @@
 package io.appetise.example
 
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -23,7 +25,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         Appetise.configure(this, AppetiseConfiguration(
-            partner = intent.getStringExtra("partner") ?: "local-dev",
+            partner = intent.getStringExtra("partner") ?: "your-partner-id",
             countryCode = "NZ",
             apiBase = intent.getStringExtra("apiBase"),
             hostedPage = intent.getStringExtra("hostedPage") ?: "https://embed.appetise.io/m/v1/index.html",
@@ -51,7 +53,16 @@ class MainActivity : Activity() {
 
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 160, 48, 48)
+            val pad = 48
+            setPadding(pad, pad, pad, pad)
+            // Edge to edge from Android 15: keep clear of the status, action and navigation bars.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                    view.setPadding(pad, bars.top + pad, pad, bars.bottom + pad)
+                    insets
+                }
+            }
             addView(TextView(context).apply { text = "Creamy mushroom pasta"; textSize = 26f })
             listOf("400g spaghetti", "50g butter", "250g chestnut mushrooms, sliced", "300ml cream").forEach {
                 addView(TextView(context).apply { text = it; textSize = 18f; setPadding(0, 16, 0, 16) })

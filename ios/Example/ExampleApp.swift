@@ -8,7 +8,7 @@ struct ExampleApp: App {
     init() {
         let env = ProcessInfo.processInfo.environment
         Appetise.configure(AppetiseConfiguration(
-            partner: env["APPETISE_PARTNER"] ?? "local-dev",
+            partner: env["APPETISE_PARTNER"] ?? "your-partner-id",
             countryCode: "NZ",
             apiBase: env["APPETISE_API_BASE"].flatMap(URL.init(string:)),
             hostedPage: env["APPETISE_HOSTED_PAGE"].flatMap(URL.init(string:))
