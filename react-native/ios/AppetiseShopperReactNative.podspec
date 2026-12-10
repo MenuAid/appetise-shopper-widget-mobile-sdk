@@ -19,12 +19,17 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
 
   # The native SDK is a Swift package only, so it comes in through React Native's SPM support, at
-  # the same version as this module.
+  # the same version as this module. APPETISE_SHOPPER_SDK_PATH points it at a local checkout instead,
+  # as the example app does.
   unless defined?(spm_dependency)
     raise "#{s.name} needs React Native 0.75 or later, for Swift Package Manager dependencies."
   end
+  local_sdk = ENV['APPETISE_SHOPPER_SDK_PATH']&.then { |path| File.expand_path(path) }
+  if local_sdk && !File.exist?(File.join(local_sdk, 'Package.swift'))
+    raise "#{s.name}: APPETISE_SHOPPER_SDK_PATH (#{local_sdk}) has no Package.swift."
+  end
   spm_dependency(s,
-    url: repository,
+    url: local_sdk || repository,
     requirement: { kind: 'exactVersion', version: s.version.to_s },
     products: ['AppetiseShopper']
   )

@@ -15,6 +15,12 @@ android {
   namespace "io.appetise.shopper.reactnative"
 }
 
+// `appetiseShopperSdkVersion` swaps in another SDK build, such as the example's locally published one.
+def sdkVersion = findProperty('appetiseShopperSdkVersion') ?: packageVersion
+if (sdkVersion != packageVersion) {
+  logger.warn("Appetise Shopper: building against SDK ${sdkVersion}, not ${packageVersion}.")
+}
+
 dependencies {
-  implementation "io.appetise:shopper:${packageVersion}"
+  implementation "io.appetise:shopper:${sdkVersion}"
 }

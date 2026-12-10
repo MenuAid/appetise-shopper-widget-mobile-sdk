@@ -22,6 +22,9 @@
     },
     "experiments": {
       "autolinkingModuleResolution": true
-    }
+    },
+    "plugins": [
+      "./plugins/withLocalSdk"
+    ]
   }
 }
