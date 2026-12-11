@@ -23,6 +23,8 @@ object Appetise {
     private var sheet: SheetDialog? = null
     private var pendingOpen: org.json.JSONObject? = null
     private var answered = false
+    /** A new configuration arrived while the sheet was open. */
+    private var reloadAfterSheet = false
     private val main = Handler(Looper.getMainLooper())
     private val readinessListeners = mutableMapOf<UUID, (Boolean) -> Unit>()
     private val eventListeners = mutableMapOf<String, MutableMap<UUID, (Map<String, Any?>) -> Unit>>()
@@ -35,14 +37,18 @@ object Appetise {
     var notReadyReason: AppetiseNotReadyReason? = null
         private set
 
-    /** Cheap: no WebView yet. Call once, early. A new configuration drops any warm page. */
+    /**
+     * Cheap: no WebView yet, unless a readiness listener is waiting. Call once, early. A new
+     * configuration drops any warm page and resets readiness until the new page answers.
+     */
     fun configure(context: Context, configuration: AppetiseConfiguration) {
         val application = context.applicationContext as Application
         if (app == null) watch(application)
         app = application
         if (configuration == this.configuration) return
         this.configuration = configuration
-        if (sheet == null) tearDown()
+        // An open sheet keeps its page until it closes.
+        if (sheet == null) reload() else reloadAfterSheet = true
     }
 
     /** Warms the page and asks the server whether the widget may draw. Subscribing does this too. */
@@ -98,12 +104,16 @@ object Appetise {
         host?.let { return it }
         val app = app ?: return null
         val configuration = configuration ?: return null
-        return WebViewHost(
+        // A replaced page can still deliver a message; only the current one counts.
+        lateinit var created: WebViewHost
+        created = WebViewHost(
             app,
             configuration,
-            onMessage = { message -> main.post { handle(message) } },
-            onTerminated = { main.post { terminated() } },
-        ).also { host = it }
+            onMessage = { message -> main.post { if (host === created) handle(message) } },
+            onTerminated = { main.post { if (host === created) terminated() } },
+        )
+        host = created
+        return created
     }
 
     private fun present(activity: Activity, host: WebViewHost) {
@@ -152,6 +162,27 @@ object Appetise {
         sheet?.close(animated)
         sheet = null
         app?.let { host?.detach(it) }
+        if (reloadAfterSheet) reload()
+    }
+
+    /**
+     * Swaps in a page for the current configuration. The last readiness answer was for the old
+     * one, so it's cleared, and a page that was warm or has listeners waiting loads again.
+     */
+    private fun reload() {
+        reloadAfterSheet = false
+        val wasWarm = host != null
+        val wasReady = isReady
+        tearDown()
+        isReady = false
+        notReadyReason = null
+        if (wasWarm || readinessListeners.isNotEmpty()) preload()
+        if (!wasReady) return
+        // Later, as answers from the page are, so no listener runs inside `configure`.
+        main.post {
+            // A new answer has already told the listeners.
+            if (!answered) readinessListeners.values.toList().forEach { it(false) }
+        }
     }
 
     private fun terminated() {
