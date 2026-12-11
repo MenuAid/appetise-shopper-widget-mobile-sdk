@@ -5,7 +5,8 @@ import UIKit
 /// for `destroy`, and `isReady` for `ready()`.
 @MainActor
 public enum Appetise {
-    /// Cheap: no WebView yet. Call once, early. A new configuration drops any warm page.
+    /// Cheap: no WebView yet, unless a readiness listener is waiting. Call once, early. A new
+    /// configuration drops any warm page and resets readiness until the new page answers.
     public static func configure(_ configuration: AppetiseConfiguration) {
         Core.shared.configure(configuration)
     }
@@ -60,6 +61,8 @@ final class Core {
     private var pendingOpen: [String: Any]?
     /// Whether the current page has answered; `isReady` keeps the last answer across reloads.
     private var answered = false
+    /// A new configuration arrived while the sheet was open.
+    private var reloadAfterSheet = false
     private var readinessHandlers: [UUID: (Bool) -> Void] = [:]
     private var eventHandlers: [String: [UUID: ([String: Any]) -> Void]] = [:]
 
@@ -77,8 +80,11 @@ final class Core {
     func configure(_ configuration: AppetiseConfiguration) {
         guard configuration != self.configuration else { return }
         self.configuration = configuration
+        // An open sheet keeps its page until it closes.
         if sheet == nil {
-            tearDown()
+            reload()
+        } else {
+            reloadAfterSheet = true
         }
     }
 
@@ -133,6 +139,30 @@ final class Core {
     private func dismissSheet(animated: Bool = true) {
         sheet?.dismiss(animated: animated)
         sheet = nil
+        if reloadAfterSheet { reload() }
+    }
+
+    /// Swaps in a page for the current configuration. The last readiness answer was for the old
+    /// one, so it's cleared, and a page that was warm or has listeners waiting loads again.
+    private func reload() {
+        reloadAfterSheet = false
+        let wasWarm = host != nil
+        let wasReady = isReady
+        tearDown()
+        isReady = false
+        notReadyReason = nil
+        if wasWarm || !readinessHandlers.isEmpty {
+            preload()
+        }
+        guard wasReady else { return }
+        // Later, as answers from the page are: `configure` may run inside a SwiftUI view update.
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                // A new answer has already told the listeners.
+                guard let self, !self.answered else { return }
+                self.readinessHandlers.values.forEach { $0(false) }
+            }
+        }
     }
 
     private func warmHost() -> WebViewHost? {
@@ -140,8 +170,15 @@ final class Core {
         guard let configuration else { return nil }
 
         let host = WebViewHost(configuration: configuration)
-        host.onMessage = { [weak self] message in self?.handle(message) }
-        host.onTerminated = { [weak self] in self?.terminated() }
+        // A replaced page can still deliver a message; only the current one counts.
+        host.onMessage = { [weak self, weak host] message in
+            guard let self, let host, self.host === host else { return }
+            self.handle(message)
+        }
+        host.onTerminated = { [weak self, weak host] in
+            guard let self, let host, self.host === host else { return }
+            self.terminated()
+        }
         self.host = host
         return host
     }
@@ -151,8 +188,10 @@ final class Core {
 
         let sheet = SheetController(webView: host.webView, sheetColour: host.sheetColour)
         sheet.onSwipeDismissed = { [weak self] in
-            self?.host?.send(Bridge.closeRequested(via: "dismiss"))
-            self?.sheet = nil
+            guard let self else { return }
+            self.host?.send(Bridge.closeRequested(via: "dismiss"))
+            self.sheet = nil
+            if self.reloadAfterSheet { self.reload() }
         }
         sheet.onDisappear = { [weak host] in host?.park() }
         self.sheet = sheet

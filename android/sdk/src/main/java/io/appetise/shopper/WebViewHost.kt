@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Message
 import android.util.Log
+import android.view.View
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -114,8 +115,19 @@ internal class WebViewHost(
         }
     }
 
+    /** Waits for a closing sheet to let go of the WebView: destroying an attached one isn't allowed. */
     fun destroy() {
-        webView.destroy()
+        if (!webView.isAttachedToWindow) {
+            webView.destroy()
+            return
+        }
+        webView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {}
+            override fun onViewDetachedFromWindow(view: View) {
+                view.removeOnAttachStateChangeListener(this)
+                webView.destroy()
+            }
+        })
     }
 
     /**
