@@ -1,41 +1,44 @@
 import AppetiseShopperModule from './AppetiseShopperModule';
+import type {
+  AppetiseConfiguration,
+  AppetiseEventPayload,
+  AppetiseIngredient,
+  AppetiseReadiness,
+  AppetiseRecipe,
+  Subscription,
+} from './types';
 
-// T3 prototype of the JavaScript API. T4 adds the full types, `useReady` and tests.
+export type * from './types';
+export { useReady } from './useReady';
 
-export type AppetiseConfiguration = {
-  partner: string;
-  countryCode?: string;
-  apiBase?: string;
-  hostedPage?: string;
-  debug?: boolean;
-};
-
-export type AppetiseIngredient =
-  | { raw: string }
-  | { name: string; quantity?: number; unit?: string };
-
-export type AppetiseRecipe =
-  | {
-      name: string;
-      ingredients: AppetiseIngredient[];
-      externalRef: string;
-      servings?: number;
-      imageUrl?: string;
-    }
-  | { text: string; externalRef: string; name?: string };
-
-export type AppetiseReadiness = { isReady: boolean; notReadyReason: string | null };
-
-export type Subscription = { remove(): void };
-
-export const configure = (configuration: AppetiseConfiguration) =>
+/** Cheap: call once, early. A new configuration resets readiness until the new page answers. */
+export function configure(configuration: AppetiseConfiguration): void {
   AppetiseShopperModule.configure(configuration);
-export const preload = () => AppetiseShopperModule.preload();
-export const getReadiness = () => AppetiseShopperModule.getReadiness();
-export const open = (items: AppetiseIngredient[], externalRef?: string) =>
+}
+
+/** Warms the page and asks whether the widget may draw. Subscribing to readiness does this too. */
+export function preload(): void {
+  AppetiseShopperModule.preload();
+}
+
+/** The current readiness, read from the native SDK. */
+export function getReadiness(): Promise<AppetiseReadiness> {
+  return AppetiseShopperModule.getReadiness();
+}
+
+/** `externalRef` is your own reference for this list, returned unchanged on its session. */
+export function open(items: AppetiseIngredient[], externalRef?: string): void {
   AppetiseShopperModule.open(items, externalRef);
-export const openRecipe = (recipe: AppetiseRecipe) => AppetiseShopperModule.openRecipe(recipe);
-export const close = () => AppetiseShopperModule.close();
+}
+
+export function openRecipe(recipe: AppetiseRecipe): void {
+  AppetiseShopperModule.openRecipe(recipe);
+}
+
+/** Ends the shop and dismisses the sheet. */
+export function close(): void {
+  AppetiseShopperModule.close();
+}
 
 export function onReadinessChange(listener: (readiness: AppetiseReadiness) => void): Subscription {
   return AppetiseShopperModule.addListener('onReadinessChange', listener);
@@ -44,9 +47,13 @@ export function onReadinessChange(listener: (readiness: AppetiseReadiness) => vo
 // Listeners per event name, so the native subscription starts with the first and ends with the last.
 const counts = new Map<string, number>();
 
+/**
+ * The web SDK's public events, e.g. `embed_opened`, with their payloads. Any event name works,
+ * including ones added to the widget after this release.
+ */
 export function addListener(
   event: string,
-  listener: (payload: Record<string, unknown>) => void
+  listener: (payload: AppetiseEventPayload) => void
 ): Subscription {
   const subscription = AppetiseShopperModule.addListener('onWidgetEvent', ({ name, payload }) => {
     if (name === event) listener(payload);

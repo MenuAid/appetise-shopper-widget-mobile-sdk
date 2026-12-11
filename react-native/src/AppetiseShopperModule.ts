@@ -2,14 +2,15 @@ import { NativeModule, requireNativeModule } from 'expo';
 
 import type {
   AppetiseConfiguration,
+  AppetiseEventPayload,
   AppetiseIngredient,
   AppetiseReadiness,
   AppetiseRecipe,
-} from './index';
+} from './types';
 
 type Events = {
   onReadinessChange(readiness: AppetiseReadiness): void;
-  onWidgetEvent(event: { name: string; payload: Record<string, unknown> }): void;
+  onWidgetEvent(event: { name: string; payload: AppetiseEventPayload }): void;
 };
 
 declare class AppetiseShopperModule extends NativeModule<Events> {
