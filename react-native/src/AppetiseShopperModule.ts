@@ -1,11 +1,26 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { AppetiseConfiguration } from './index';
+import type {
+  AppetiseConfiguration,
+  AppetiseIngredient,
+  AppetiseReadiness,
+  AppetiseRecipe,
+} from './index';
 
-declare class AppetiseShopperModule extends NativeModule {
-  configure(configuration: AppetiseConfiguration): Promise<void>;
-  preload(): Promise<void>;
-  open(raw: string[]): Promise<void>;
+type Events = {
+  onReadinessChange(readiness: AppetiseReadiness): void;
+  onWidgetEvent(event: { name: string; payload: Record<string, unknown> }): void;
+};
+
+declare class AppetiseShopperModule extends NativeModule<Events> {
+  configure(configuration: AppetiseConfiguration): void;
+  preload(): void;
+  getReadiness(): Promise<AppetiseReadiness>;
+  open(items: AppetiseIngredient[], externalRef?: string): void;
+  openRecipe(recipe: AppetiseRecipe): void;
+  close(): void;
+  startObservingEvent(name: string): void;
+  stopObservingEvent(name: string): void;
 }
 
 export default requireNativeModule<AppetiseShopperModule>('AppetiseShopper');

@@ -1,4 +1,17 @@
-const unsupported = () =>
-  Promise.reject(new Error('@menuaid/appetise-shopper-react-native is not supported on web.'));
+const message = '@menuaid/appetise-shopper-react-native is not supported on web.';
 
-export default { configure: unsupported, preload: unsupported, open: unsupported };
+function unsupported(): never {
+  throw new Error(message);
+}
+
+export default {
+  configure: unsupported,
+  preload: unsupported,
+  getReadiness: () => Promise.reject(new Error(message)),
+  open: unsupported,
+  openRecipe: unsupported,
+  close: unsupported,
+  addListener: unsupported,
+  startObservingEvent: unsupported,
+  stopObservingEvent: unsupported,
+};
