@@ -1,79 +1,107 @@
 import * as Appetise from '@menuaid/appetise-shopper-react-native';
 import { useEffect, useState } from 'react';
-import { Button, ScrollView, Text, View } from 'react-native';
+import { Button, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-const partner = process.env.EXPO_PUBLIC_APPETISE_PARTNER ?? 'example-partner';
-
+// The example app: a recipe screen with a Shop button gated on readiness, as a partner would
+// build it. For local development, set the EXPO_PUBLIC_APPETISE_* variables.
 Appetise.configure({
-  partner,
+  partner: process.env.EXPO_PUBLIC_APPETISE_PARTNER || 'your-partner-id',
+  countryCode: 'NZ',
   // An unset or empty variable keeps the SDK's default.
-  hostedPage: process.env.EXPO_PUBLIC_APPETISE_HOSTED_PAGE || undefined,
   apiBase: process.env.EXPO_PUBLIC_APPETISE_API_BASE || undefined,
+  hostedPage: process.env.EXPO_PUBLIC_APPETISE_HOSTED_PAGE || undefined,
   debug: true,
 });
 
-// A temporary test screen for the native module. T5 replaces it with the recipe screen.
+const ingredients = [
+  '400g spaghetti',
+  '50g butter',
+  '250g chestnut mushrooms, sliced',
+  '300ml cream',
+];
+
+const events = ['embed_opened', 'embed_error', 'embed_basket_viewed', 'embed_checkout_started'];
+
+function shopIngredients() {
+  Appetise.open(ingredients.map((raw) => ({ raw })));
+}
+
+function shopRecipe() {
+  Appetise.openRecipe({
+    name: 'Creamy mushroom pasta',
+    ingredients: [{ raw: '400g spaghetti' }, { raw: '300ml cream' }],
+    externalRef: 'example-recipe-1',
+  });
+}
+
 export default function App() {
-  const [readiness, setReadiness] = useState<Appetise.AppetiseReadiness>();
+  const { isReady, notReadyReason } = Appetise.useReady();
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
-    const append = (line: string) => setLog((lines) => [...lines, line]);
-    Appetise.getReadiness().then(setReadiness, console.error);
-    const subscriptions = [
-      Appetise.onReadinessChange((next) => {
-        setReadiness(next);
-        append(`readiness ${JSON.stringify(next)}`);
-      }),
-      ...['embed_opened', 'embed_error', 'embed_checkout_started'].map((event) =>
-        Appetise.addListener(event, (payload) => append(`${event} ${JSON.stringify(payload)}`))
-      ),
-    ];
+    const subscriptions = events.map((name) =>
+      Appetise.addListener(name, () => setLog((lines) => [...lines, name]))
+    );
     return () => subscriptions.forEach((subscription) => subscription.remove());
   }, []);
 
+  // Dev only: lets a script open the sheet on a simulator, which can't tap.
+  useEffect(() => {
+    if (!isReady || process.env.EXPO_PUBLIC_APPETISE_AUTO_OPEN !== '1') return;
+    const timer = setTimeout(shopIngredients, 1000);
+    return () => clearTimeout(timer);
+  }, [isReady]);
+
   return (
-    <View style={{ flex: 1, paddingTop: 80, paddingHorizontal: 20, gap: 8 }}>
-      <Text>Partner {partner}</Text>
-      <Text testID="readiness">Readiness {JSON.stringify(readiness)}</Text>
-      <Button
-        title="Open ingredients"
-        disabled={!readiness?.isReady}
-        onPress={() =>
-          Appetise.open(
-            [{ raw: '400g spaghetti' }, { name: 'garlic', quantity: 2, unit: 'cloves' }],
-            'example-list'
-          )
-        }
-      />
-      <Button
-        title="Open recipe"
-        disabled={!readiness?.isReady}
-        onPress={() =>
-          Appetise.openRecipe({
-            name: 'Spaghetti aglio e olio',
-            ingredients: [{ raw: '400g spaghetti' }, { raw: '4 cloves garlic' }],
-            externalRef: 'example-recipe',
-          })
-        }
-      />
-      <Button
-        title="Bad input"
-        onPress={() => {
-          try {
-            Appetise.open([{ raw: 'x', name: 'y' } as never]);
-          } catch (error) {
-            setLog((lines) => [...lines, `error ${(error as Error).message}`]);
-          }
-        }}
-      />
-      <ScrollView testID="log">
-        {log.map((line, index) => (
-          <Text key={index} style={{ fontSize: 11 }}>
-            {line}
+    <ScrollView contentContainerStyle={styles.screen}>
+      <Text style={styles.title}>Recipes</Text>
+
+      <Text style={styles.heading}>Creamy mushroom pasta</Text>
+      {ingredients.map((line) => (
+        <Text key={line} style={styles.line}>
+          {line}
+        </Text>
+      ))}
+
+      <View style={styles.actions}>
+        {isReady ? (
+          <>
+            <Button testID="shop" title="Shop ingredients" onPress={shopIngredients} />
+            <Button title="Shop as a recipe" onPress={shopRecipe} />
+          </>
+        ) : (
+          <Text style={styles.muted}>
+            {notReadyReason ? `Not ready: ${notReadyReason}` : 'Checking…'}
           </Text>
-        ))}
-      </ScrollView>
-    </View>
+        )}
+      </View>
+
+      {log.length > 0 && (
+        <>
+          <Text style={styles.heading}>Events</Text>
+          {log.map((line, index) => (
+            <Text key={index} style={styles.event}>
+              {line}
+            </Text>
+          ))}
+        </>
+      )}
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { paddingTop: 80, paddingHorizontal: 20, paddingBottom: 40, gap: 6 },
+  title: { fontSize: 32, fontWeight: '700', marginBottom: 12 },
+  heading: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6b6b6b',
+    marginTop: 16,
+    textTransform: 'uppercase',
+  },
+  line: { fontSize: 17 },
+  actions: { marginTop: 16, gap: 8, alignItems: 'flex-start' },
+  muted: { fontSize: 17, color: '#8a8a8a' },
+  event: { fontSize: 12 },
+});
