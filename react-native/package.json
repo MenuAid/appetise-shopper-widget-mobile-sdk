@@ -66,8 +66,11 @@
   "files": [
     "build",
     "src",
+    "!src/__tests__",
     "ios",
-    "android",
-    "expo-module.config.json"
+    "android/build.gradle",
+    "android/src",
+    "expo-module.config.json",
+    "NOTICE"
   ]
 }

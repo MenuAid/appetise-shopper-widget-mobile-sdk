@@ -1,10 +1,15 @@
 # Releasing
 
-Push a version tag (`0.1.0`, no `v`) on `main`. That releases both SDKs at once:
+Push a version tag (`0.1.0`, no `v`) on `main`. That releases every SDK at once:
 
 - **iOS:** nothing to build. Swift Package Manager resolves the tag straight from this repo.
 - **Android:** once a reviewer approves the `release` environment, the Release workflow tests the
   library, publishes `io.appetise:shopper:<tag>` to Maven Central, and creates the GitHub release.
+- **React Native:** after the Maven Central upload, the same approval publishes
+  `@menuaid/appetise-shopper-react-native@<tag>` to GitHub Packages. The module depends on both
+  native SDKs at that version, so nothing else needs bumping. Maven Central can take a while to
+  serve a new version, so Android builds of the module may not resolve straight away. If this
+  step fails, re-run just the failed job.
 
 ```bash
 git tag 0.1.0 && git push origin 0.1.0
@@ -60,6 +65,8 @@ The Release workflow fails at its first step until these are done.
 
 `cd android && ./gradlew :sdk:publishToMavenLocal -PVERSION_NAME=0.0.0-local` builds the artifacts
 into `~/.m2` without signing or uploading.
+
+`cd react-native && npm pack --dry-run` lists what the React Native package would contain.
 
 ## Checking a release
 

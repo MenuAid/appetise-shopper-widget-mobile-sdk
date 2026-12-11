@@ -9,7 +9,7 @@ app.
 | iOS | Swift package `AppetiseShopper` | iOS 15+ |
 | Android | `io.appetise:shopper` on Maven Central | API 24+ |
 
-React Native and Flutter wrappers are planned.
+For React Native and Expo, see [react-native](react-native/README.md). A Flutter wrapper is planned.
 
 > **Pre-release.** The first version will be `0.1.0`. Until then the install lines below don't
 > resolve.

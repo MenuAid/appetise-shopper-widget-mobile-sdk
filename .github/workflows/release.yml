@@ -1,7 +1,8 @@
 name: Release
 
-# Pushing a version tag such as 0.1.0 releases both SDKs. Swift Package Manager resolves the tag
-# itself; this publishes the Android library to Maven Central under the same version.
+# Pushing a version tag such as 0.1.0 releases every SDK. Swift Package Manager resolves the tag
+# itself; this publishes the Android library to Maven Central under the same version, then the
+# Expo module to GitHub Packages.
 on:
   push:
     tags: ["[0-9]+.[0-9]+.[0-9]+*"]
@@ -40,3 +41,36 @@ jobs:
         run: gh release create "${{ github.ref_name }}" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
+
+  github-packages:
+    # Runs once maven-central has been approved and has uploaded the Android SDK this version
+    # depends on. It reads no release secrets, so it doesn't ask for a second approval.
+    needs: maven-central
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: "@menuaid"
+      - run: npm ci
+      # npm ci, and publishing below, both build the package through its prepare script.
+      - run: npx jest --ci
+      # The module reads its version from package.json, so the native SDK versions follow the tag.
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+        env:
+          VERSION: ${{ github.ref_name }}
+      # A pre-release such as 0.2.0-rc.1 goes out under the next dist-tag, so it isn't what
+      # installs by default.
+      - run: |
+          if [[ "$VERSION" == *-* ]]; then npm publish --tag next; else npm publish; fi
+        env:
+          VERSION: ${{ github.ref_name }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
