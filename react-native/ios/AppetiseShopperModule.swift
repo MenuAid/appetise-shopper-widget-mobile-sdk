@@ -17,12 +17,7 @@ public class AppetiseShopperModule: Module {
     // main thread in the order JavaScript made them.
     Function("configure") { (record: ConfigurationRecord) in
       let configuration = record.configuration()
-      onMain { [weak self] in
-        Appetise.configure(configuration)
-        // A readiness listener added before this call, or for an earlier configuration, waits on
-        // a page that only `preload` loads.
-        if self?.readiness != nil { Appetise.preload() }
-      }
+      onMain { Appetise.configure(configuration) }
     }
 
     Function("preload") {

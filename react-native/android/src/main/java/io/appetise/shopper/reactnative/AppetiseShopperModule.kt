@@ -37,12 +37,7 @@ class AppetiseShopperModule : Module() {
     Function("configure") { record: ConfigurationRecord ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       val configuration = record.configuration()
-      onMain {
-        Appetise.configure(context, configuration)
-        // A readiness listener added before this call, or for an earlier configuration, waits on
-        // a page that only `preload` loads.
-        if (readiness != null) Appetise.preload()
-      }
+      onMain { Appetise.configure(context, configuration) }
     }
 
     Function("preload") {
