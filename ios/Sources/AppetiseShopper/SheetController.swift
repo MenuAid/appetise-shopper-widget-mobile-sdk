@@ -5,9 +5,11 @@ import WebKit
 /// header; this only adds the native gestures and a loading cover until the widget has drawn.
 @MainActor
 final class SheetController: UIViewController {
-    var onSwipeDismissed: (() -> Void)?
     /// After the web view leaves the sheet, so the host can keep it in a window.
     var onDisappear: (() -> Void)?
+    /// The sheet is gone, however it went: our own dismiss, a swipe, or the app dismissing it
+    /// or a controller beneath it.
+    var onDismissed: (() -> Void)?
 
     private let webView: WKWebView
     var sheetColour: UIColor {
@@ -35,7 +37,6 @@ final class SheetController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        presentationController?.delegate = self
 
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
@@ -84,11 +85,16 @@ final class SheetController: UIViewController {
         super.viewDidDisappear(animated)
         webView.removeFromSuperview()
         onDisappear?()
+        // Not when something full screen merely covers it.
+        if isGone {
+            onDismissed?()
+        }
     }
-}
 
-extension SheetController: UIAdaptivePresentationControllerDelegate {
-    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-        onSwipeDismissed?()
+    /// Dismissed itself, or with a controller beneath it.
+    var isGone: Bool {
+        guard !isBeingPresented else { return false }
+        return presentingViewController == nil
+            || sequence(first: self as UIViewController, next: { $0.presentingViewController }).contains { $0.isBeingDismissed }
     }
 }
