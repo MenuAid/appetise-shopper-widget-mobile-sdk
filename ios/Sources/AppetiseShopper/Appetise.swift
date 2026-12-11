@@ -70,7 +70,7 @@ final class Core {
         let center = NotificationCenter.default
         // Block observers stay registered for the process; Core is never released.
         _ = center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { Core.shared.host?.send(Bridge.foreground()) }
+            MainActor.assumeIsolated { Core.shared.foreground() }
         }
         _ = center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Core.shared.dropIfIdle() }
@@ -137,9 +137,23 @@ final class Core {
     }
 
     private func dismissSheet(animated: Bool = true) {
+        let sheet = self.sheet
+        sheetGone()
         sheet?.dismiss(animated: animated)
+    }
+
+    /// An open still waiting for the page would otherwise start a shop with no sheet showing.
+    private func sheetGone() {
         sheet = nil
+        pendingOpen = nil
         if reloadAfterSheet { reload() }
+    }
+
+    /// Re-asks the page after a failure, and reloads one the OS dropped or killed while someone
+    /// is still waiting on readiness.
+    func foreground() {
+        host?.send(Bridge.foreground())
+        if !readinessHandlers.isEmpty { preload() }
     }
 
     /// Swaps in a page for the current configuration. The last readiness answer was for the old
@@ -155,12 +169,12 @@ final class Core {
             preload()
         }
         guard wasReady else { return }
-        // Later, as answers from the page are: `configure` may run inside a SwiftUI view update.
+        // Later, so no handler runs inside `configure`, which may be inside a SwiftUI view update.
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
                 // A new answer has already told the listeners.
                 guard let self, !self.answered else { return }
-                self.readinessHandlers.values.forEach { $0(false) }
+                self.notifyReadiness(false)
             }
         }
     }
@@ -184,16 +198,18 @@ final class Core {
     }
 
     private func present(_ host: WebViewHost, from presenter: UIViewController?) {
+        // A dismissal UIKit didn't report still frees the slot.
+        if sheet?.isGone == true { sheetGone() }
         guard sheet == nil, let presenter = presenter ?? UIApplication.shared.topViewController else { return }
 
         let sheet = SheetController(webView: host.webView, sheetColour: host.sheetColour)
-        sheet.onSwipeDismissed = { [weak self] in
-            guard let self else { return }
-            self.host?.send(Bridge.closeRequested(via: "dismiss"))
-            self.sheet = nil
-            if self.reloadAfterSheet { self.reload() }
-        }
         sheet.onDisappear = { [weak host] in host?.park() }
+        // Our own dismiss has already let go of the sheet; any other one is the user's or the app's.
+        sheet.onDismissed = { [weak self, weak sheet, weak host] in
+            guard let self, let sheet, self.sheet === sheet else { return }
+            host?.send(Bridge.closeRequested(via: "dismiss"))
+            self.sheetGone()
+        }
         self.sheet = sheet
         presenter.present(sheet, animated: true)
     }
@@ -209,9 +225,7 @@ final class Core {
             answered = true
             isReady = ready
             notReadyReason = ready ? nil : reason
-            if changed {
-                readinessHandlers.values.forEach { $0(ready) }
-            }
+            if changed { notifyReadiness(ready) }
             flushPendingOpen()
         case .closable(let closable):
             sheet?.setClosable(closable)
@@ -223,6 +237,10 @@ final class Core {
         case .event(let name, let payload):
             eventHandlers[name]?.values.forEach { $0(payload) }
         }
+    }
+
+    private func notifyReadiness(_ ready: Bool) {
+        readinessHandlers.values.forEach { $0(ready) }
     }
 
     private func flushPendingOpen() {

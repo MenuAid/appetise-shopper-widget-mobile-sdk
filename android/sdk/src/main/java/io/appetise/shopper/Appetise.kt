@@ -142,7 +142,7 @@ object Appetise {
                 answered = true
                 isReady = message.isReady
                 notReadyReason = if (message.isReady) null else message.reason
-                if (changed) readinessListeners.values.toList().forEach { it(message.isReady) }
+                if (changed) notifyReadiness(message.isReady)
                 flushPendingOpen()
             }
             is Bridge.PageMessage.Closable -> sheet?.closable = message.closable
@@ -150,6 +150,10 @@ object Appetise {
             is Bridge.PageMessage.LinkHint -> host?.rememberAppUrl(message.appUrl, message.url)
             is Bridge.PageMessage.Event -> eventListeners[message.name]?.values?.toList()?.forEach { it(message.payload) }
         }
+    }
+
+    private fun notifyReadiness(ready: Boolean) {
+        readinessListeners.values.toList().forEach { it(ready) }
     }
 
     private fun flushPendingOpen() {
@@ -161,6 +165,8 @@ object Appetise {
     private fun dismissSheet(animated: Boolean = true) {
         sheet?.close(animated)
         sheet = null
+        // An open still waiting for the page would otherwise start a shop with no sheet showing.
+        pendingOpen = null
         app?.let { host?.detach(it) }
         if (reloadAfterSheet) reload()
     }
@@ -178,10 +184,10 @@ object Appetise {
         notReadyReason = null
         if (wasWarm || readinessListeners.isNotEmpty()) preload()
         if (!wasReady) return
-        // Later, as answers from the page are, so no listener runs inside `configure`.
+        // Posted, so no listener runs inside `configure`.
         main.post {
             // A new answer has already told the listeners.
-            if (!answered) readinessListeners.values.toList().forEach { it(false) }
+            if (!answered) notifyReadiness(false)
         }
     }
 
@@ -197,12 +203,18 @@ object Appetise {
         pendingOpen = null
     }
 
-    /** Foreground re-asks /config after a failure; low memory drops an idle page. */
+    /**
+     * Foreground re-asks /config after a failure, and reloads a page the OS dropped or killed
+     * while someone is still waiting on readiness. Low memory drops an idle page.
+     */
     private fun watch(application: Application) {
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
             override fun onActivityStarted(activity: Activity) {
-                if (started++ == 0) host?.send(Bridge.foreground())
+                if (started++ == 0) {
+                    host?.send(Bridge.foreground())
+                    if (readinessListeners.isNotEmpty()) preload()
+                }
             }
             override fun onActivityStopped(activity: Activity) { started = maxOf(0, started - 1) }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
