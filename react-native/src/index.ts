@@ -44,36 +44,51 @@ export function onReadinessChange(listener: (readiness: AppetiseReadiness) => vo
   return AppetiseShopperModule.addListener('onReadinessChange', listener);
 }
 
-// Listeners per event name, so the native subscription starts with the first and ends with the last.
-const counts = new Map<string, number>();
+type EventListener = (payload: AppetiseEventPayload) => void;
+
+// Listeners per event name. Native observes a name from its first listener until its last is gone.
+const listeners = new Map<string, Set<EventListener>>();
+let widgetEvents: Subscription | null = null;
 
 /**
  * The web SDK's public events, e.g. `embed_opened`, with their payloads. Any event name works,
  * including ones added to the widget after this release.
  */
-export function addListener(
-  event: string,
-  listener: (payload: AppetiseEventPayload) => void
-): Subscription {
-  const subscription = AppetiseShopperModule.addListener('onWidgetEvent', ({ name, payload }) => {
-    if (name === event) listener(payload);
+export function addListener(event: string, listener: EventListener): Subscription {
+  // Wrapped, so adding the same function twice gives two independent subscriptions.
+  const entry: EventListener = (payload) => listener(payload);
+  let named = listeners.get(event);
+  if (!named) {
+    AppetiseShopperModule.startObservingEvent(event);
+    named = new Set();
+    listeners.set(event, named);
+  }
+  named.add(entry);
+  widgetEvents ??= AppetiseShopperModule.addListener('onWidgetEvent', ({ name, payload }) => {
+    // A copy, so a listener added during this event waits for the next one. One removed during it
+    // is skipped.
+    const named = listeners.get(name);
+    for (const l of [...(named ?? [])]) {
+      if (!named?.has(l)) continue;
+      try {
+        l(payload);
+      } catch (error) {
+        // Reported as uncaught, without keeping the event from the other listeners.
+        setTimeout(() => {
+          throw error;
+        });
+      }
+    }
   });
-  const count = counts.get(event) ?? 0;
-  counts.set(event, count + 1);
-  if (count === 0) AppetiseShopperModule.startObservingEvent(event);
 
-  let removed = false;
   return {
     remove() {
-      if (removed) return;
-      removed = true;
-      subscription.remove();
-      const left = (counts.get(event) ?? 1) - 1;
-      if (left > 0) {
-        counts.set(event, left);
-      } else {
-        counts.delete(event);
-        AppetiseShopperModule.stopObservingEvent(event);
+      if (!named.delete(entry) || named.size > 0) return;
+      listeners.delete(event);
+      AppetiseShopperModule.stopObservingEvent(event);
+      if (listeners.size === 0) {
+        widgetEvents?.remove();
+        widgetEvents = null;
       }
     },
   };

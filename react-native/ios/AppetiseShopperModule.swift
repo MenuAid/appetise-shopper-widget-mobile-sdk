@@ -66,10 +66,7 @@ public class AppetiseShopperModule: Module {
     }
 
     OnStopObserving("onReadinessChange") {
-      onMain { [weak self] in
-        self?.readiness?.cancel()
-        self?.readiness = nil
-      }
+      onMain { [weak self] in self?.stopReadiness() }
     }
 
     // A JavaScript reload makes a new module; the old one's listeners must stop.
@@ -84,9 +81,14 @@ public class AppetiseShopperModule: Module {
   }
 
   @MainActor
-  private func cancelAll() {
+  private func stopReadiness() {
     readiness?.cancel()
     readiness = nil
+  }
+
+  @MainActor
+  private func cancelAll() {
+    stopReadiness()
     events.values.forEach { $0.cancel() }
     events.removeAll()
   }
