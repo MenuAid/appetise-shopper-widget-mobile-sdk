@@ -22,12 +22,14 @@ data class AppetiseConfiguration(
 /** One line of a shopping list: as the shopper would write it, or already split up. */
 sealed class AppetiseIngredient {
     data class Raw(val raw: String) : AppetiseIngredient()
+    /** A [quantity] that isn't finite is left out, keeping the line. */
     data class Named(val name: String, val quantity: Double? = null, val unit: String? = null) : AppetiseIngredient()
 
     internal fun toJson(): JSONObject = when (this) {
         is Raw -> JSONObject().put("raw", raw)
         is Named -> JSONObject().put("name", name).apply {
-            quantity?.let { put("quantity", it) }
+            // JSON has no NaN or infinity, and encoding one throws, so the line goes without it.
+            quantity?.takeIf { it.isFinite() }?.let { put("quantity", it) }
             unit?.let { put("unit", it) }
         }
     }

@@ -1,6 +1,7 @@
 package io.appetise.shopper
 
 import android.net.Uri
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -46,15 +47,17 @@ internal object Bridge {
                 if (url != null && appUrl != null) PageMessage.LinkHint(url, appUrl) else null
             }
             "event" -> message.optString("event").ifEmpty { null }?.let { name ->
-                val payload = message.optJSONObject("payload")
-                PageMessage.Event(name, payload?.keys()?.asSequence()?.associateWith { payload.opt(it) } ?: emptyMap())
+                val json = message.optJSONObject("payload")
+                // A payload nested deep enough to overflow the stack is dropped, not thrown.
+                val payload = if (json == null) emptyMap() else runCatching { plain(json) }.getOrNull() ?: return null
+                PageMessage.Event(name, payload)
             }
             else -> null
         }
     }
 
     fun open(items: List<AppetiseIngredient>, externalRef: String?): JSONObject =
-        envelope("open").put("items", org.json.JSONArray(items.map { it.toJson() }))
+        envelope("open").put("items", JSONArray(items.map { it.toJson() }))
             .apply { externalRef?.let { put("externalRef", it) } }
 
     fun openRecipe(recipe: AppetiseRecipe): JSONObject = envelope("open_recipe").put("recipe", recipe.toJson())
@@ -98,6 +101,17 @@ internal object Bridge {
 
     private val HEX = Regex("#[0-9a-fA-F]{6}")
     private const val OPAQUE = -0x1000000
+
+    // Plain Kotlin maps, lists and values all the way down, so callers never see org.json types.
+    private fun plain(json: JSONObject): Map<String, Any?> =
+        json.keys().asSequence().associateWith { plainValue(json.opt(it)) }
+
+    private fun plainValue(value: Any?): Any? = when (value) {
+        JSONObject.NULL -> null
+        is JSONObject -> plain(value)
+        is JSONArray -> List(value.length()) { plainValue(value.opt(it)) }
+        else -> value
+    }
 
     private fun envelope(type: String): JSONObject = JSONObject().put("v", PROTOCOL_VERSION).put("type", type)
 

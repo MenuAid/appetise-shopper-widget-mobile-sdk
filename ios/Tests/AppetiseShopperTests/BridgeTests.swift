@@ -3,6 +3,16 @@ import XCTest
 @testable import AppetiseShopper
 
 final class BridgeTests: XCTestCase {
+    func testDropsQuantitiesJSONCannotHold() throws {
+        for quantity in [Double.nan, .infinity, -.infinity] {
+            let line = AppetiseIngredient.named("eggs", quantity: quantity, unit: "each").json
+            XCTAssertNil(line["quantity"])
+            XCTAssertEqual(line["unit"] as? String, "each")
+            XCTAssertNotNil(Bridge.script(for: Bridge.open([.named("eggs", quantity: quantity)], externalRef: nil)))
+        }
+        XCTAssertEqual(AppetiseIngredient.named("eggs", quantity: 2).json["quantity"] as? Double, 2)
+    }
+
     func testReadsReadinessWithoutSheetColour() {
         XCTAssertEqual(
             Bridge.read(["v": 1, "type": "readiness", "isReady": false, "notReadyReason": "no_stores"]),

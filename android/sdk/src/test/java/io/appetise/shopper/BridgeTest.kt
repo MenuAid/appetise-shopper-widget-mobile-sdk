@@ -72,4 +72,30 @@ class BridgeTest {
         val recipe = Bridge.openRecipe(AppetiseRecipe.Text("2 eggs", externalRef = "r1"))
         assertEquals("r1", recipe.getJSONObject("recipe").getString("externalRef"))
     }
+
+    @Test
+    fun readsNestedEventPayloadsAsPlainValues() {
+        assertEquals(
+            Bridge.PageMessage.Event(
+                "embed_basket_viewed",
+                mapOf("store" to mapOf("id" to "s1"), "items" to listOf(mapOf("qty" to 2), "x"), "promo" to null),
+            ),
+            Bridge.read(
+                """{"v":1,"type":"event","event":"embed_basket_viewed",""" +
+                    """"payload":{"store":{"id":"s1"},"items":[{"qty":2},"x"],"promo":null}}""",
+            ),
+        )
+    }
+
+    @Test
+    fun dropsQuantitiesJsonCannotHold() {
+        for (quantity in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            val line = Bridge.open(listOf(AppetiseIngredient.Named("eggs", quantity, "each")), null)
+                .getJSONArray("items").getJSONObject(0)
+            assertFalse(line.has("quantity"))
+            assertEquals("each", line.getString("unit"))
+        }
+        val line = Bridge.open(listOf(AppetiseIngredient.Named("eggs", 2.0)), null).getJSONArray("items").getJSONObject(0)
+        assertEquals(2.0, line.getDouble("quantity"), 0.0)
+    }
 }

@@ -35,6 +35,7 @@ public struct AppetiseConfiguration: Equatable {
 /// One line of a shopping list: either as the shopper would write it, or already split up.
 public enum AppetiseIngredient: Equatable {
     case raw(String)
+    /// A quantity that isn't finite is left out, keeping the line.
     case named(String, quantity: Double? = nil, unit: String? = nil)
 
     var json: [String: Any] {
@@ -43,7 +44,8 @@ public enum AppetiseIngredient: Equatable {
             return ["raw": raw]
         case .named(let name, let quantity, let unit):
             var line: [String: Any] = ["name": name]
-            if let quantity { line["quantity"] = quantity }
+            // JSON has no NaN or infinity, and encoding one crashes, so the line goes without it.
+            if let quantity, quantity.isFinite { line["quantity"] = quantity }
             if let unit { line["unit"] = unit }
             return line
         }
