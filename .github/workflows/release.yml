@@ -11,7 +11,27 @@ permissions:
   contents: write
 
 jobs:
+  # iOS reports the version in its source, since Swift Package Manager builds the tag as it is.
+  # SPM can already see the tag, so this can't unpublish a mismatch for iOS: it stops Android and
+  # React Native going out under it, and says so loudly.
+  ios-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check AppetiseVersion.current matches the tag
+        run: |
+          actual=$(sed -nE 's/^[[:space:]]*public static let current = "([^"]+)"$/\1/p' ios/Sources/AppetiseShopper/Bridge.swift)
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::iOS reports ${actual:-no version}, not ${VERSION}. Never move a tag: bump AppetiseVersion.current to the next version, merge, and release that (RELEASING.md)"
+            exit 1
+          fi
+        env:
+          VERSION: ${{ github.ref_name }}
+
   maven-central:
+    needs: ios-version
     runs-on: ubuntu-latest
     # Holds the secrets, and waits for a reviewer's approval before running (RELEASING.md).
     environment: release
