@@ -40,3 +40,8 @@ updates:
     groups:
       expo:
         patterns: ["expo", "expo-*", "react", "react-native", "@react-native/*", "jest-expo", "babel-preset-expo"]
+    ignore:
+      # Expo decides which majors work together (TypeScript, ESLint, Babel, React Native), so they
+      # move with an Expo SDK upgrade (`npx expo install --fix`). Security alerts still flag them.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
