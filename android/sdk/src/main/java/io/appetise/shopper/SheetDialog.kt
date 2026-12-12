@@ -123,7 +123,8 @@ internal class SheetDialog(
             WindowCompat.setDecorFitsSystemWindows(this, false)
         }
 
-        root.post { slideIn() }
+        // A close before this runs has started the slide out; sliding in would cancel its dismiss.
+        root.post { if (!leaving) slideIn() }
 
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
