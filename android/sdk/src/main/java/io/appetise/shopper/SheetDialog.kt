@@ -126,15 +126,23 @@ internal class SheetDialog(
         // A close before this runs has started the slide out; sliding in would cancel its dismiss.
         root.post { if (!leaving) slideIn() }
 
+        // With predictive back on (opted in, or targeting API 36 without opting out), back arrives
+        // here. Otherwise, as in Expo and React Native apps, it arrives as a key: dispatchKeyEvent.
         if (Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
-        } else {
-            setOnKeyListener { _, keyCode, event ->
-                val back = keyCode == KeyEvent.KEYCODE_BACK
-                if (back && event.action == KeyEvent.ACTION_UP) onBack()
-                back
-            }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         }
+    }
+
+    /** Taken before the WebView sees it, so a focused field can't swallow it. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) back()
+        return true
+    }
+
+    /** The page decides what back does; once the sheet is leaving it has already let go of it. */
+    private fun back() {
+        if (!leaving) onBack()
     }
 
     private fun paint() {
