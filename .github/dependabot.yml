@@ -27,3 +27,16 @@ updates:
       # Partner apps inherit the SDK's library versions, so only patches; alerts still flag the rest.
       - dependency-name: "androidx.*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # The Expo module and its example app.
+  - package-ecosystem: npm
+    directories:
+      - /react-native
+      - /react-native/example
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      expo:
+        patterns: ["expo", "expo-*", "react", "react-native", "@react-native/*", "jest-expo", "babel-preset-expo"]

@@ -29,3 +29,106 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Builds through the root manifest, as a partner's Xcode resolves it.
       - run: xcodebuild -scheme AppetiseShopper -destination 'generic/platform=iOS Simulator' build
+
+  # Which of the Expo module's jobs a pull request needs. A skipped job counts as passed, so these
+  # can still be required checks. Pushes to main run them all, and so does a failure here.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      js: ${{ steps.diff.outputs.js }}
+      android: ${{ steps.diff.outputs.android }}
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then
+            printf 'js=true\nandroid=true\nios=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE"...HEAD)
+          check() {
+            if grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"
+          }
+          check js '^(react-native/|\.github/workflows/ci\.yml$)'
+          check android '^(react-native/|android/|\.github/workflows/ci\.yml$)'
+          check ios '^(react-native/|ios/|Package\.swift$|\.github/workflows/ci\.yml$)'
+
+  # The Expo module. The example builds against this repo's native SDKs, so a native API change
+  # that breaks the module fails here before it's released.
+  react-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.js == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: react-native/package-lock.json
+      # Also type-checks and builds the package, through its prepare script.
+      - run: npm ci
+      - run: npm run lint
+      - run: npx jest --ci
+
+  react-native-android:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.android == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react-native/example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            react-native/package-lock.json
+            react-native/example/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # A debug build doesn't bundle JavaScript, so the module's own build isn't needed.
+      - run: npm ci --prefix .. --ignore-scripts
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleDebug
+        working-directory: react-native/example/android
+
+  react-native-ios:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: react-native/example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            react-native/package-lock.json
+            react-native/example/package-lock.json
+      # A debug build doesn't bundle JavaScript, so the module's own build isn't needed.
+      - run: npm ci --prefix .. --ignore-scripts
+      - run: npm ci
+      # Installs the pods, which take the iOS SDK from this repo's Sources.
+      - run: npx expo prebuild --platform ios
+      - run: >-
+          xcodebuild -workspace ios/AppetiseExample.xcworkspace -scheme AppetiseExample
+          -configuration Debug -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build
