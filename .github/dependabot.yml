@@ -15,6 +15,18 @@ updates:
       interval: monthly
     cooldown:
       default-days: 3
+    groups:
+      # These only work upgraded together, e.g. AGP 9 needs Gradle 9.6+.
+      build-tools:
+        patterns:
+          - "com.android.*"
+          - "gradle-wrapper"
+          - "org.jetbrains.kotlin*"
+          - "com.vanniktech*"
+    ignore:
+      # Partner apps inherit the SDK's library versions, so only patches; alerts still flag the rest.
+      - dependency-name: "androidx.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # The Expo module and its example app.
   - package-ecosystem: npm
