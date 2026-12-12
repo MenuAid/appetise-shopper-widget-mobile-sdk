@@ -16,8 +16,6 @@ import io.appetise.shopper.AppetiseConfiguration
 import io.appetise.shopper.AppetiseIngredient
 import io.appetise.shopper.AppetiseRecipe
 import io.appetise.shopper.AppetiseSubscription
-import org.json.JSONArray
-import org.json.JSONObject
 
 class AppetiseShopperModule : Module() {
   /** Native subscriptions, touched only on the main thread. */
@@ -67,7 +65,7 @@ class AppetiseShopperModule : Module() {
       onMain {
         if (name in events) return@onMain
         events[name] = Appetise.on(name) { payload ->
-          sendEvent("onWidgetEvent", mapOf("name" to name, "payload" to plain(payload)))
+          sendEvent("onWidgetEvent", mapOf("name" to name, "payload" to payload))
         }
       }
     }
@@ -129,15 +127,6 @@ class AppetiseShopperModule : Module() {
   }
 }
 
-/** The SDK keeps nested payload values as `org.json` types, which Expo can't send. */
-private fun plain(value: Any?): Any? = when (value) {
-  is Map<*, *> -> value.entries.associate { (key, item) -> key.toString() to plain(item) }
-  is JSONObject -> value.keys().asSequence().associateWith { plain(value.opt(it)) }
-  is JSONArray -> List(value.length()) { plain(value.opt(it)) }
-  JSONObject.NULL -> null
-  else -> value
-}
-
 class InvalidInputException(message: String) : CodedException(message)
 
 class ConfigurationRecord : Record {
@@ -167,7 +156,7 @@ class IngredientRecord : Record {
   @Field val unit: String? = null
 
   fun ingredient(): AppetiseIngredient = when {
-    // NaN or infinity would fail the SDK's JSON encoding on the main thread, out of JavaScript's reach.
+    // The SDK would quietly drop it. Rejecting it here tells the JavaScript caller instead.
     quantity?.isFinite() == false -> throw InvalidInputException("An ingredient's `quantity` must be a finite number.")
     raw != null && name == null && quantity == null && unit == null -> AppetiseIngredient.Raw(raw)
     raw == null && name != null -> AppetiseIngredient.Named(name, quantity, unit)

@@ -127,7 +127,7 @@ struct IngredientRecord: Record {
   @Field var unit: String?
 
   func ingredient() throws -> AppetiseIngredient {
-    // NaN or infinity would crash the SDK's JSON encoding on the main thread, out of JavaScript's reach.
+    // The SDK would quietly drop it. Rejecting it here tells the JavaScript caller instead.
     if let quantity, !quantity.isFinite {
       throw InvalidInputException("An ingredient's `quantity` must be a finite number.")
     }
