@@ -63,7 +63,10 @@ object Appetise {
         return AppetiseSubscription { readinessListeners.remove(id) }
     }
 
-    /** The web SDK's public events, e.g. `embed_opened`, with their payloads. */
+    /**
+     * The web SDK's public events, e.g. `embed_opened`, with their payloads. Nested values are plain
+     * maps, lists and nulls.
+     */
     fun on(event: String, listener: (Map<String, Any?>) -> Unit): AppetiseSubscription {
         val id = UUID.randomUUID()
         eventListeners.getOrPut(event) { mutableMapOf() }[id] = listener
