@@ -11,9 +11,6 @@ app.
 
 For React Native and Expo, see [react-native](react-native/README.md). A Flutter wrapper is planned.
 
-> **Pre-release.** The first version will be `0.1.0`. Until then the install lines below don't
-> resolve.
-
 ## Before you start
 
 You need an Appetise partner ID. Appetise also has to add your app to your partner account: give
@@ -27,13 +24,13 @@ widget refuses to load in any app that isn't on that list.
 library. Or, in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/MenuAid/appetise-shopper-widget-mobile-sdk", from: "0.1.0")
+.package(url: "https://github.com/MenuAid/appetise-shopper-widget-mobile-sdk", from: "0.2.0")
 ```
 
 **Android.** With `mavenCentral()` in your repositories:
 
 ```kotlin
-implementation("io.appetise:shopper:0.1.0")
+implementation("io.appetise:shopper:0.2.0")
 ```
 
 ## Use
@@ -49,7 +46,8 @@ Appetise.configure(applicationContext, AppetiseConfiguration(partner = "your-par
 ```
 
 The country is worked out from the device's timezone. Pass `countryCode` (`"NZ"` or `"AU"`) to
-set it yourself.
+set it yourself. Calling `configure` with a different configuration replaces it, and readiness starts
+over once any open sheet closes.
 
 ### 2. Preload, and show your button only when the widget is ready
 
@@ -68,7 +66,10 @@ readiness = Appetise.onReadinessChange { ready -> shopButton.isVisible = ready }
 
 Keep the subscription for as long as the screen is showing. On iOS it cancels itself when
 released; on Android, call `readiness.cancel()` when the screen is destroyed. `isReady` and
-`notReadyReason` give the current state at any time.
+`notReadyReason` give the current state at any time. The reason is null until the widget has
+loaded, then `config_unresolved` (its settings haven't loaded), `no_country` (outside NZ and AU),
+`disabled` (this app isn't on your partner account), `partner_unconfirmed` (the partner ID wasn't
+recognised) or `no_stores` (no stores in that country).
 
 ### 3. Open a shopping list or a recipe
 

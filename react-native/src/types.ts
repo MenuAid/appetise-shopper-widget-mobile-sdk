@@ -2,7 +2,7 @@
 
 export type AppetiseConfiguration = {
   partner: string;
-  /** ISO 3166-1 alpha-2. Unset, the server detects it. */
+  /** `NZ` or `AU`. Worked out from the device's timezone when unset. */
   countryCode?: string;
   apiBase?: string;
   hostedPage?: string;
