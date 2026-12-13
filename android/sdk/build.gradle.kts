@@ -1,5 +1,8 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
 
+// The version comes from the release tag: `-PVERSION_NAME=0.1.0`.
+val sdkVersion = providers.gradleProperty("VERSION_NAME").getOrElse("0.0.0-SNAPSHOT")
+
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
@@ -13,6 +16,12 @@ android {
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
+        // Reported to the widget, so it always matches the published artifact.
+        buildConfigField("String", "SDK_VERSION", "\"$sdkVersion\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
@@ -37,9 +46,8 @@ dependencies {
     testImplementation("org.json:json:20260814")
 }
 
-// The version comes from the release tag: `-PVERSION_NAME=0.1.0`.
 mavenPublishing {
-    coordinates("io.appetise", "shopper", providers.gradleProperty("VERSION_NAME").getOrElse("0.0.0-SNAPSHOT"))
+    coordinates("io.appetise", "shopper", sdkVersion)
 
     configure(
         AndroidSingleVariantLibrary(

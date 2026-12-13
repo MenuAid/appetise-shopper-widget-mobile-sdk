@@ -1,6 +1,13 @@
 # Releasing
 
-Push a version tag (`0.1.0`, no `v`) on `main`. That releases every SDK at once:
+First make sure `AppetiseVersion.current` in `ios/Sources/AppetiseShopper/Bridge.swift` is the
+version you're about to tag, exactly, including any pre-release suffix such as `0.3.0-rc.1`. If it
+isn't, change it and merge that first. Swift Package Manager ships the tagged source, so iOS reports
+whatever it says. Android takes its version from the tag. If the tag doesn't match, the Release
+workflow publishes nothing for Android or React Native. SPM can still see the tag, so release the
+next version rather than moving it.
+
+Then push a version tag (`0.1.0`, no `v`) on `main`. That releases every SDK at once:
 
 - **iOS:** nothing to build. Swift Package Manager resolves the tag straight from this repo.
 - **Android:** once a reviewer approves the `release` environment, the Release workflow tests the

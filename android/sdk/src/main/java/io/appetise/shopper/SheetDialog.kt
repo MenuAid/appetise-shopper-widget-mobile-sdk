@@ -109,6 +109,7 @@ internal class SheetDialog(
         root.addView(sheet, matchParent())
 
         // Edge to edge: the sheet starts below the status bar and pads above the navigation bar and keyboard.
+        // The hosted page relies on that bottom padding: on Android it adds no safe-area padding of its own.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             (sheet.layoutParams as ViewGroup.MarginLayoutParams).topMargin = bars.top + dp(TOP_GAP)

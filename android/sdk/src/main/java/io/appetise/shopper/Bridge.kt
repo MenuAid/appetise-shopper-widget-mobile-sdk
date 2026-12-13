@@ -11,7 +11,8 @@ import org.json.JSONObject
 internal object Bridge {
     const val PROTOCOL_VERSION = 1
     const val HANDLER_NAME = "appetiseHost"
-    const val SDK_VERSION = "0.1.0"
+    /** The published version, from the release tag. */
+    const val SDK_VERSION = BuildConfig.SDK_VERSION
 
     sealed class PageMessage {
         data class Readiness(
