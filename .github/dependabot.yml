@@ -5,7 +5,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    assignees: [BIGWALDOR, hendy-appetise, Matt-Web, cameronbatty]   # github-owners (MA-8140)
     # A new release waits 7 days before it's offered (MA-8141), longer than min-release-age=3 in our .npmrc files.
     cooldown:
       default-days: 7
@@ -14,7 +13,6 @@ updates:
     directory: /android
     schedule:
       interval: monthly
-    assignees: [BIGWALDOR, hendy-appetise, Matt-Web, cameronbatty]   # github-owners (MA-8140)
     cooldown:
       default-days: 7
     groups:
@@ -37,7 +35,6 @@ updates:
       - /react-native/example
     schedule:
       interval: monthly
-    assignees: [BIGWALDOR, hendy-appetise, Matt-Web, cameronbatty]   # github-owners (MA-8140)
     cooldown:
       default-days: 7
     groups:
