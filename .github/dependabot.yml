@@ -5,16 +5,16 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    # A new release waits 3 days before it's offered, as with min-release-age in our npm repos.
+    # A new release waits 7 days before it's offered (MA-8141), longer than min-release-age=3 in our .npmrc files.
     cooldown:
-      default-days: 3
+      default-days: 7
 
   - package-ecosystem: gradle
     directory: /android
     schedule:
       interval: monthly
     cooldown:
-      default-days: 3
+      default-days: 7
     groups:
       # These only work upgraded together, e.g. AGP 9 needs Gradle 9.6+.
       build-tools:
@@ -36,7 +36,7 @@ updates:
     schedule:
       interval: monthly
     cooldown:
-      default-days: 3
+      default-days: 7
     groups:
       expo:
         patterns: ["expo", "expo-*", "react", "react-native", "@react-native/*", "jest-expo", "babel-preset-expo"]
