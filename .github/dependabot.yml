@@ -8,6 +8,10 @@ updates:
     # A new release waits 7 days before it's offered (MA-8141), longer than min-release-age=3 in our .npmrc files.
     cooldown:
       default-days: 7
+    groups:
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
 
   - package-ecosystem: gradle
     directory: /android
@@ -23,6 +27,17 @@ updates:
           - "gradle-wrapper"
           - "org.jetbrains.kotlin*"
           - "com.vanniktech*"
+      # Same list as build-tools above; keep them in step.
+      build-tools-security:
+        applies-to: security-updates
+        patterns:
+          - "com.android.*"
+          - "gradle-wrapper"
+          - "org.jetbrains.kotlin*"
+          - "com.vanniktech*"
+      gradle-security:
+        applies-to: security-updates
+        patterns: ["*"]
     ignore:
       # Partner apps inherit the SDK's library versions, so only patches; alerts still flag the rest.
       - dependency-name: "androidx.*"
@@ -40,6 +55,13 @@ updates:
     groups:
       expo:
         patterns: ["expo", "expo-*", "react", "react-native", "@react-native/*", "jest-expo", "babel-preset-expo"]
+      # Same list as the expo group above; keep them in step.
+      expo-security:
+        applies-to: security-updates
+        patterns: ["expo", "expo-*", "react", "react-native", "@react-native/*", "jest-expo", "babel-preset-expo"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
     ignore:
       # Expo decides which majors work together (TypeScript, ESLint, Babel, React Native), so they
       # move with an Expo SDK upgrade (`npx expo install --fix`). Security alerts still flag them.
