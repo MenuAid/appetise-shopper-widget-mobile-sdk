@@ -83,12 +83,12 @@ final class SheetController: UIViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        // Not when something full screen merely covers it, like the in-app browser: the sheet
+        // comes back, and the page with it.
+        guard isGone else { return }
         webView.removeFromSuperview()
         onDisappear?()
-        // Not when something full screen merely covers it.
-        if isGone {
-            onDismissed?()
-        }
+        onDismissed?()
     }
 
     /// Dismissed itself, or with a controller beneath it.
