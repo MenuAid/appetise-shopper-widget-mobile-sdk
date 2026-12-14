@@ -1,0 +1,18 @@
+name: Auto Author Assign
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign-author:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Assign PR author
+        # Checks nothing out and runs no PR code, so pull_request_target is safe here.
+        # Pinned by tag: v3.1.1 is an immutable release, so the tag can't move.
+        uses: toshimaru/auto-author-assign@v3.1.1
