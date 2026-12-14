@@ -137,5 +137,5 @@ extension UIColor {
 /// Swift Package Manager builds the tagged source, so this is the next version to be tagged and
 /// must match the tag exactly (RELEASING.md). The Release workflow checks it.
 public enum AppetiseVersion {
-    public static let current = "0.2.1"
+    public static let current = "0.2.2"
 }
