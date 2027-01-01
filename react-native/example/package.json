@@ -9,9 +9,9 @@
     "ios": "expo run:ios"
   },
   "dependencies": {
-    "expo": "~58.1.2",
+    "expo": "~58.1.5",
     "react": "19.3.1",
-    "react-native": "0.88.2"
+    "react-native": "0.89.1"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
